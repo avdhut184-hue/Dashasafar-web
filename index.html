@@ -43,7 +43,10 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 .car{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:13px;border:1.5px solid var(--line);border-radius:14px;background:#fff;margin-top:9px;color:var(--ink)}
 .car.on{border-color:var(--g);background:#e7f3ee}.car b{font-size:16px}.car small{display:block;color:var(--mut);margin-top:3px;line-height:1.4}
 .price{font-weight:900;white-space:nowrap}.warn{display:none;background:#fdecea;color:var(--bad);border-radius:12px;padding:11px;font-size:14px;margin-top:12px;line-height:1.45}
-.fare div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.fare #fareRows{display:block}
+.fare #fareRows>div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.fare #fareRows>div span:first-child{flex:1;min-width:0}
+.fare #fareRows>div b,.fare #fareRows>div span:last-child{white-space:nowrap}
 .fare .tot{font-size:20px;font-weight:900;border:0;color:var(--g)}
 .cta{width:100%;padding:16px;border:0;border-radius:15px;background:var(--a);color:#231600;font-size:17px;font-weight:900;margin-top:14px}
 .cta:disabled{opacity:.45}.ghost{background:#e7f3ee;color:var(--g)}.dark{background:var(--g);color:#fff}
@@ -527,7 +530,7 @@ $('accStatus').innerHTML='Please <b>create account / login with mobile number</b
 showView('account');return;}
 if(!pickupPlace||!destPlace){setStatus('Please select <b>pickup</b> and <b>destination</b> from suggestions, current location, or map pins first.','warnbox');
 window.scrollTo({top:0,behavior:'smooth'});return;}
-otp=String(Math.floor(1000+Math.random()*9000));stage=0;
+const q=quote();otp=String(Math.floor(1000+Math.random()*9000));stage=0;
 $('otpShow').textContent=otp;$('otpIn').value='';
 $('otpMsg').textContent='Journey cannot start before OTP verification.';
 localStorage.setItem('dashasafar-trip',JSON.stringify({pickupPlace,destPlace,pay,method,car:car.id,ac,at:Date.now()}));
@@ -564,10 +567,18 @@ A.push([due>0?`Pay final ${inr(due)} by UPI / cash (demo)`:'Finish trip — full
 if(stage===6)A.push(['Reached home','dark',()=>{stage=7;stopSim();stopLive();placeCar(pickupPlace);renderRide();}]);
 if(stage===7){const due=(pay==='full'?0:pay==='half'?q.total-Math.ceil(q.total/2):q.total)+extraCharge(q);
 A.push([due>0?`Pay final ${inr(due)} by UPI / cash (demo)`:'Finish trip — fully paid','',()=>{stage=8;renderRide();}]);}
-if(stage===8)A.push(['Book another round trip','ghost',()=>{stage=-1;otp='';$('tripBody').innerHTML='<p class="hint">Trip complete ✓ Location sharing stopped. Choose pickup and destination above for a new booking.</p>';$('steps').innerHTML='';$('rideActions').innerHTML='';window.scrollTo({top:0,behavior:'smooth'});}]);
+if(stage===8)A.push(['Book another round trip','ghost',()=>{stage=-1;otp='';$('tripBody').innerHTML='<p class="hint">Trip complete ✓ Location sharing stopped. Choose pickup and destination above for a new booking.</p>';$('steps').innerHTML='';$('rideActions').innerHTML='';showView('book');}]);
 $('rideActions').innerHTML='';
 A.forEach(([label,cls,fn])=>{const b=document.createElement('button');
 b.className='cta '+cls;b.textContent=label;b.onclick=fn;$('rideActions').appendChild(b);});
+const stageMsg={0:'<b>Booking confirmed ✓</b> Tap “Driver is arriving” to start the demo ride flow.',
+1:'<b>Driver is arriving…</b> Tap “Driver reached pickup” when he reaches you.',
+3:'<b>OTP verified ✓</b> Tap <b>▶ Start ride</b> below to start travelling.',
+4:'<span class="ok">▶ Ride started — you are travelling to destination.</span> Live location sharing is on.',
+5:tripType==='oneway'?'<b>Reached destination ✓</b> Pay final amount below to finish.':'<b>Reached destination ✓</b> Driver waits/stays. Tap “Start return ride” when ready.',
+6:'<span class="ok">▶ Return ride started — travelling back home, same driver, same car.</span>',
+7:'<b>Reached home ✓</b> Pay final amount below to finish.'};
+if(stageMsg[stage])$('otpMsg').innerHTML=stageMsg[stage];
 if(stage===2)$('otpMsg').innerHTML='Driver reached pickup. <b>Check plate MH 12 DS 2026</b>, then verify OTP below. '+
 (pay==='pickup'?'Payment unlocks only after OTP.':'');
 if(stage===8)$('otpMsg').innerHTML='<span class="ok">✓ '+(tripType==='oneway'?'Reached destination':'Home again')+' · Fully paid · Location sharing stopped.</span>';
