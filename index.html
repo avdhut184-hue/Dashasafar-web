@@ -462,7 +462,7 @@ box.innerHTML=fb.length?fb.map((p,i)=>`<button type="button" data-i="${i}">📍 
 :'<button type="button">Search not reachable — check internet, or tap map pin</button>';
 box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{
 box.style.display='none';setPlace(kind,fb[+b.dataset.i]);});}}
-},450);});
+},450);
 };
 input.addEventListener('input',onType);
 input.addEventListener('keyup',onType);
