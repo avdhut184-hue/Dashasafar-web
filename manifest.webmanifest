@@ -1,0 +1,20 @@
+{
+  "background_color": "#0b3d2e",
+  "description": "Long round-trip car journeys. Same driver, same vehicle, up to 1000 km each way.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "lang": "en-IN",
+  "name": "DaShaSafar \u2014 Book the return before you leave",
+  "orientation": "portrait",
+  "scope": "./",
+  "short_name": "DaShaSafar",
+  "start_url": "./index.html",
+  "theme_color": "#0b3d2e"
+}

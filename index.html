@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DaShaSafar — Book the return before you leave</title>
+<meta name="description" content="Long round-trip car journeys. Same driver, same vehicle, up to 1000 km each way.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b3d2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DaShaSafar">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--g:#0b3d2e;--g2:#116149;--a:#f59e0b;--bg:#fff8ec;--card:#fff;--ink:#17231e;--mut:#64746b;--line:#e7ddcb;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:520px;margin:0 auto;padding:0 16px 96px}
+header{background:linear-gradient(150deg,var(--g),var(--g2));color:#fff;padding:calc(20px + env(safe-area-inset-top)) 20px 22px;border-radius:0 0 26px 26px}
+.logo{font-size:34px;font-weight:900;letter-spacing:-.5px}.logo span{color:var(--a)}
+.tag{opacity:.92;margin-top:2px}.story{font-size:13px;opacity:.85;margin-top:10px;line-height:1.45}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:16px;box-shadow:0 4px 18px rgba(60,40,0,.06)}
+h2{font-size:18px;margin:0 0 12px}label{display:block;font-size:13px;font-weight:700;color:var(--mut);margin:12px 0 6px}
+input,select{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;background:#fff;color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hint{font-size:13px;color:var(--mut);line-height:1.45}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.seg button,.pay button{padding:11px 6px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-weight:700;font-size:14px;color:var(--ink)}
+.seg button.on,.pay button.on{border-color:var(--g);background:#e7f3ee;color:var(--g)}
+.car{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:13px;border:1.5px solid var(--line);border-radius:14px;background:#fff;margin-top:9px;color:var(--ink)}
+.car.on{border-color:var(--g);background:#e7f3ee}.car b{font-size:16px}.car small{display:block;color:var(--mut);margin-top:3px;line-height:1.4}
+.price{font-weight:900;white-space:nowrap}.warn{display:none;background:#fdecea;color:var(--bad);border-radius:12px;padding:11px;font-size:14px;margin-top:12px;line-height:1.45}
+.fare div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.fare .tot{font-size:20px;font-weight:900;border:0;color:var(--g)}
+.cta{width:100%;padding:16px;border:0;border-radius:15px;background:var(--a);color:#231600;font-size:17px;font-weight:900;margin-top:14px}
+.cta:disabled{opacity:.45}.ghost{background:#e7f3ee;color:var(--g)}
+.pay{display:grid;gap:8px}.pay button{text-align:left;padding:13px}.pay small{display:block;font-weight:400;color:var(--mut);margin-top:3px;line-height:1.4}
+#install{display:none;background:#fff3d6;border-color:#f2d492}
+#trip{display:none}.otp{font-size:34px;font-weight:900;letter-spacing:8px;text-align:center;background:#e7f3ee;border-radius:14px;padding:14px;color:var(--g)}
+.pill{display:inline-block;background:#e7f3ee;color:var(--g);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:800;margin:2px 2px 2px 0}
+.sos{background:var(--bad);color:#fff}.ok{color:var(--g2);font-weight:800}
+footer{text-align:center;color:var(--mut);font-size:13px;margin-top:22px;line-height:1.6}
+</style></head><body>
+<header><div class="wrap" style="padding:0">
+<div class="logo">Da<span>Sha</span>Safar</div>
+<div class="tag">Book the return before you leave.</div>
+<div class="story"><b>Da</b>tta + <b>Sha</b>kuntala + <b>Safar</b> — long round trips,
+same driver, same vehicle, up to 1,000 km each way.</div>
+</div></header>
+<main class="wrap">
+<section class="card" id="install"><h2>📲 Install on this iPhone</h2>
+<p class="hint">In <b>Safari</b>: tap <b>Share</b> (or <b>… → Share</b>) →
+<b>Add to Home Screen</b> → keep <b>Open as Web App</b> on → <b>Add</b>.
+No Mac, no fee, no 7-day expiry.</p></section>
+<section class="card"><h2>1 · Your round trip</h2>
+<label>Pickup address</label><input id="pickup" value="MG Road, Bengaluru" autocomplete="street-address">
+<label>Destination address</label><input id="dest" value="Mysuru" autocomplete="street-address">
+<div class="row"><div><label>Going km</label><input id="going" type="number" min="1" max="1000" value="300" inputmode="numeric"></div>
+<div><label>Return km</label><input id="ret" type="number" min="1" max="1000" value="300" inputmode="numeric"></div></div>
+<p class="hint">Whole journey: <b id="wholeKm">600 km</b>. Route may vary going or
+coming — first <b>5 extra km each way free</b>; beyond that only the excess is charged.</p>
+<label>Return</label><div class="seg" id="returnType">
+<button data-days="1" class="on">Same day</button><button data-days="2">Next day</button><button data-days="3">Multi-day</button></div>
+<div class="row"><div><label>Trip days</label><input id="days" type="number" min="1" max="30" value="1" inputmode="numeric"></div>
+<div><label>Passengers</label><input id="pax" type="number" min="1" max="7" value="3" inputmode="numeric"></div></div>
+</section>
+
+<section class="card"><h2>2 · Car &amp; AC</h2>
+<div class="seg" id="acSeg" style="grid-template-columns:1fr 1fr">
+<button data-ac="1" class="on">AC</button><button data-ac="0">Non-AC (−₹2/km)</button></div>
+<div id="cars"></div><div class="warn" id="capWarn"></div>
+</section>
+
+<section class="card fare"><h2>3 · Fare</h2><div id="fareRows"></div>
+<p class="hint">Includes driver allowance ₹500/day and estimated tolls ₹2/km.
+Example check: 300 + 300 km Dzire AC = ₹10,100.</p></section>
+<section class="card"><h2>4 · Payment — your choice</h2>
+<div class="pay" id="pay">
+<button data-pay="full" class="on">Whole amount with booking<small>UPI now, nothing to pay later.</small></button>
+<button data-pay="half">Half now, half after return home<small id="halfTxt">50% advance + 50% later by UPI or cash.</small></button>
+<button data-pay="pickup">Whole amount at pickup<small>UPI or cash — only after driver arrives, you check the plate and OTP is verified.</small></button>
+</div>
+<p class="hint">🔒 Privacy both sides: masked phone numbers, first names only,
+exact pickup &amp; full plate shared only at the confirmed/arrival stage,
+in-app calling, live location stops when the trip ends.</p>
+<button class="cta" id="book">Confirm booking (demo — no real payment)</button>
+</section>
+
+<section class="card" id="trip"><h2>Your trip · same driver, same vehicle</h2>
+<div id="tripBody"></div>
+<label>Driver shows this OTP at pickup — you verify before paying/starting</label>
+<div class="otp" id="otpShow">----</div>
+<label>Enter OTP to verify</label>
+<div class="row"><input id="otpIn" inputmode="numeric" maxlength="4" placeholder="4-digit OTP">
+<button class="cta ghost" id="otpBtn" style="margin:0">Verify OTP</button></div>
+<p class="hint" id="otpMsg"></p>
+<svg viewBox="0 0 460 170" width="100%" role="img" aria-label="Live route preview">
+<rect width="460" height="170" rx="16" fill="#e7f3ee"/>
+<path id="route" d="M45 130 C140 30 320 30 415 105" fill="none" stroke="#116149" stroke-width="5" stroke-dasharray="10 8"/>
+<circle cx="45" cy="130" r="10" fill="#f59e0b"/><circle cx="415" cy="105" r="10" fill="#0b3d2e"/>
+<text x="30" y="158" font-size="14" font-weight="700">Pickup</text>
+<text x="368" y="88" font-size="14" font-weight="700">Destination</text>
+<circle id="carDot" r="11" fill="#fff" stroke="#0b3d2e" stroke-width="4">
+<animateMotion dur="9s" repeatCount="indefinite" path="M45 130 C140 30 320 30 415 105"/></circle></svg>
+<p class="hint">Live journey map preview for customer <b>and</b> driver.
+Family share link + SOS in the full app; location sharing stops at trip end.</p>
+<button class="cta sos" id="sos">SOS — share live location (demo)</button>
+</section>
+<section class="card"><h2>Extra-km checker (5 km rule)</h2>
+<div class="row"><div><label>Actual going km</label><input id="actG" type="number" value="312"></div>
+<div><label>Actual return km</label><input id="actR" type="number" value="304"></div></div>
+<p class="hint" id="extraOut"></p>
+<p class="hint">Settled by UPI/cash after reaching home, shown before you pay.</p>
+</section>
+
+<section class="card"><h2>How it works</h2>
+<p class="hint">Pickup → destination → driver waits/stays → same driver and
+same vehicle bring you back home. Return same day, next day or after
+multiple days, up to 1,000 km each way.</p>
+<span class="pill">✓ Verified driver</span><span class="pill">✓ Masked numbers</span>
+<span class="pill">✓ OTP at pickup</span><span class="pill">✓ UPI / cash</span>
+<span class="pill">✓ Live map both sides</span></section>
+<footer>DaShaSafar prototype on your iPhone — no Mac needed.<br>
+Demo payments only until live backend + UPI gateway are connected.</footer>
+</main>
+<script>
+const CARS=[
+{id:'swift',name:'Maruti Swift',pax:3,ac:12,non:10},
+{id:'dzire',name:'Maruti Dzire',pax:4,ac:14,non:12},
+{id:'ertiga',name:'Maruti Ertiga',pax:6,ac:17,non:15},
+{id:'crysta',name:'Innova Crysta',pax:7,ac:24,non:22}];
+let car=CARS[1],ac=true,pay='full',otp='';
+const $=id=>document.getElementById(id),inr=n=>'₹'+n.toLocaleString('en-IN');
+const num=id=>Math.max(0,parseInt($(id).value||'0',10)||0);
+function quote(){const g=num('going'),r=num('ret'),d=Math.max(1,num('days'));
+const rate=ac?car.ac:car.non,km=g+r,dist=km*rate,allow=d*500,toll=km*2;
+return{g,r,rate,km,dist,allow,toll,total:dist+allow+toll};}
+function render(){
+const q=quote(),pax=num('pax');
+$('wholeKm').textContent=q.km+' km';
+$('cars').innerHTML=CARS.map(c=>{const rate=ac?c.ac:c.non;
+return `<button class="car ${c.id===car.id?'on':''}" data-car="${c.id}">
+<span><b>${c.name}</b><small>${c.pax} passengers + driver = ${c.pax+1} people · ${ac?'AC':'Non-AC'} ${inr(rate)}/km</small></span>
+<span class="price">${inr(q.km*rate)}</span></button>`}).join('');
+document.querySelectorAll('[data-car]').forEach(b=>b.onclick=()=>{
+car=CARS.find(c=>c.id===b.dataset.car);render();});
+const over=pax>car.pax,tooFar=q.g>1000||q.r>1000;
+const w=$('capWarn');w.style.display=(over||tooFar)?'block':'none';
+w.textContent=tooFar?'DaShaSafar supports up to 1,000 km each way.':
+over?`${car.name} carries ${car.pax} passengers + driver = ${car.pax+1} people. Please choose a bigger car.`:'';
+$('book').disabled=over||tooFar||q.g<1||q.r<1;
+const half=Math.ceil(q.total/2);
+$('fareRows').innerHTML=
+`<div><span>${car.name} ${ac?'AC':'Non-AC'} · ${q.km} km × ${inr(q.rate)}</span><b>${inr(q.dist)}</b></div>
+<div><span>Driver allowance</span><b>${inr(q.allow)}</b></div>
+<div><span>Estimated tolls</span><b>${inr(q.toll)}</b></div>
+<div class="tot"><span>Total</span><span>${inr(q.total)}</span></div>
+<div><span>Half now / half after home</span><b>${inr(half)} / ${inr(q.total-half)}</b></div>`;
+$('halfTxt').textContent=`${inr(half)} advance + ${inr(q.total-half)} after return home, UPI or cash.`;
+const leg=(est,act)=>Math.max(0,(act-est)-5)*q.rate;
+const eg=leg(q.g,num('actG')),er=leg(q.r,num('actR'));
+$('extraOut').innerHTML=`Going extra charge <b>${inr(eg)}</b> · Return extra charge <b>${inr(er)}</b> · `+
+`Total extra <b>${inr(eg+er)}</b> (first 5 extra km each way free).`;
+}
+['going','ret','days','pax','actG','actR'].forEach(id=>$(id).addEventListener('input',render));
+document.querySelectorAll('#acSeg button').forEach(b=>b.onclick=()=>{
+ac=b.dataset.ac==='1';document.querySelectorAll('#acSeg button').forEach(x=>x.classList.toggle('on',x===b));render();});
+document.querySelectorAll('#returnType button').forEach(b=>b.onclick=()=>{
+$('days').value=b.dataset.days;document.querySelectorAll('#returnType button').forEach(x=>x.classList.toggle('on',x===b));render();});
+document.querySelectorAll('#pay button').forEach(b=>b.onclick=()=>{
+pay=b.dataset.pay;document.querySelectorAll('#pay button').forEach(x=>x.classList.toggle('on',x===b));});
+$('book').onclick=()=>{const q=quote();otp=String(Math.floor(1000+Math.random()*9000));
+const payTxt=pay==='full'?`Whole ${inr(q.total)} by UPI with booking (demo)`:
+pay==='half'?`${inr(Math.ceil(q.total/2))} advance now, ${inr(q.total-Math.ceil(q.total/2))} after return home (UPI/cash)`:
+`Whole ${inr(q.total)} at pickup by UPI/cash — only after plate check + OTP`;
+$('tripBody').innerHTML=`<p><b>${$('pickup').value}</b> → <b>${$('dest').value}</b> → back home<br>
+${q.g} km going + ${q.r} km return · ${car.name} ${ac?'AC':'Non-AC'} ·
+${num('pax')} passengers (${car.pax}+driver=${car.pax+1})</p>
+<p>Driver preview: <b>Ramesh ✓ Verified</b> · phone +91 ••••• 43210 (masked)<br>
+Plate shown in full only after payment/arrival · ${payTxt}</p>`;
+$('otpShow').textContent=otp;$('otpMsg').textContent=
+'Journey cannot start before OTP verification.';
+$('trip').style.display='block';
+localStorage.setItem('dashasafar-trip',JSON.stringify({q,pay,car:car.id,ac,at:Date.now()}));
+$('trip').scrollIntoView({behavior:'smooth'});};
+$('otpBtn').onclick=()=>{const ok=$('otpIn').value.trim()===otp&&otp;
+$('otpMsg').innerHTML=ok?'<span class="ok">✓ OTP verified — correct driver &amp; car. Payment/start allowed.</span>':
+'✗ Wrong OTP — do not pay, do not start. Check the plate and driver.';};
+$('sos').onclick=()=>alert('Demo SOS: in the live app this shares your live trip location with family/support.');
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(!standalone)$('install').style.display='block';
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:')
+navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
