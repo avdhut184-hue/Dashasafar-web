@@ -242,11 +242,11 @@ driver arriving, driver reached pickup, OTP verify, <b>Start ride</b>, reached d
 start return, reached home and final payment.</p></div>
 <div class="steps" id="steps"></div>
 <div id="otpBox" style="display:none">
-<label>Driver shows this OTP at pickup — verify before paying / starting</label>
+<label>Your OTP — tell this to the driver when he reaches pickup</label>
 <div class="otp" id="otpShow">----</div>
-<label>Enter OTP to verify</label>
+<label>Driver: enter OTP taken from customer</label>
 <div class="row"><input id="otpIn" inputmode="numeric" maxlength="4" placeholder="4-digit OTP">
-<button class="cta ghost" id="otpBtn" style="margin:0">Verify OTP</button></div>
+<button class="cta ghost" id="otpBtn" style="margin:0">Driver verify &amp; start ride</button></div>
 </div>
 <p class="hint" id="otpMsg"></p>
 <div class="actiongrid" id="rideActions"></div>
@@ -606,7 +606,7 @@ $('rideActions').innerHTML='';
 A.forEach(([label,cls,fn])=>{const b=document.createElement('button');
 b.className='cta '+cls;b.textContent=label;b.onclick=fn;$('rideActions').appendChild(b);});
 const stageMsg={0:'<b>Finding nearby cabs…</b> Please wait, a driver will accept shortly.',
-1:'<b>Driver accepted ✓</b> He is coming to your pickup. OTP is generated below — give it to driver only after he reaches you and you check the plate.',
+1:'<b>Driver accepted ✓</b> He is coming to your pickup. Your OTP is below — tell it to the driver only after he reaches you and you check the plate. Driver will enter OTP and start.',
 3:'<b>OTP verified ✓</b> Tap <b>▶ Start ride</b> below to start travelling.',
 4:'<span class="ok">▶ Ride started — you are travelling to destination.</span> Live location sharing is on.',
 5:tripType==='oneway'?'<b>Reached destination ✓</b> Pay final amount below to finish.':'<b>Reached destination ✓</b> Driver waits/stays. Tap “Start return ride” when ready.',
@@ -619,9 +619,8 @@ if(stage===8)$('otpMsg').innerHTML='<span class="ok">✓ '+(tripType==='oneway'?
 }
 $('otpBtn').onclick=()=>{if(stage===1){$('otpMsg').innerHTML='Driver has not reached pickup yet. OTP will work once driver reaches you.';return;}
 const ok=$('otpIn').value.trim()===otp&&otp;
-if(ok&&stage===2){stage=3;$('otpMsg').innerHTML='<span class="ok">✓ OTP verified — correct driver &amp; car. '+
-(pay==='pickup'?'Now pay by '+method+', then tap Start ride.':'Tap Start ride below.')+'</span>';renderRide();}
-else $('otpMsg').innerHTML='✗ Wrong OTP — do not pay, do not start. Check the plate and driver.';};
+if(ok&&stage===2){stage=4;startLive();simulateRoute(false);}
+else $('otpMsg').innerHTML='✗ Wrong OTP — driver cannot start. Ask customer for correct OTP.';};
 function placeCar(p){if(!p)return;
 if(carMarker)map.removeLayer(carMarker);
 carMarker=L.marker([p.lat,p.lon],{icon:pinIcon('#1769e0','🚗')}).addTo(map).bindPopup('DaShaSafar car');}
@@ -632,49 +631,23 @@ stopSim();simTimer=setInterval(()=>{i++;const t=Math.min(1,i/24);
 carMarker.setLatLng([start[0]+(pickupPlace.lat-start[0])*t,start[1]+(pickupPlace.lon-start[1])*t]);
 if(t>=1)stopSim();},250);}
 function simulateRoute(reverse){renderRide();
-const pts=reverse?[...routeCoords].reverse():routeCoords;
-if(!pts.length){placeCar(reverse?pickupPlace:destPlace);return;}
-let i=0;placeCar({lat:pts[0][0],lon:pts[0][1]});map.panTo(pts[0]);
-stopSim();simTimer=setInterval(()=>{i+=Math.max(1,Math.floor(pts.length/60));
-if(i>=pts.length-1){carMarker.setLatLng(pts[pts.length-1]);stopSim();return;}
-carMarker.setLatLng(pts[i]);},300);}
-function startLive(){if(!navigator.geolocation||watchId!==null)return;
-watchId=navigator.geolocation.watchPosition(p=>showMe(p.coords.latitude,p.coords.longitude),
-()=>{},{enableHighAccuracy:true,maximumAge:10000});}
-function stopLive(){if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;}}
-$('shareBtn').onclick=async()=>{
-const text=`DaShaSafar live trip: ${shortName($('pickup').value)} → ${shortName($('dest').value)} → back home. ${location.href}`;
-try{if(navigator.share)await navigator.share({title:'DaShaSafar live trip',text,url:location.href});
-else{await navigator.clipboard.writeText(text);alert('Live trip link copied — share it with family.');}}
-catch(e){}};
-$('callBtn').onclick=()=>alert('Demo in-app call: real numbers stay masked for customer and driver.');
-$('sos').onclick=()=>{useCurrentLocation(false);
-alert('Demo SOS: in the live app this shares your live trip location with family/support.');};
-
-/* ---------- Account: mobile number + OTP ---------- */
-let users={},sessionMobile=null,pendingOtp='',pendingMobile='';
-try{users=JSON.parse(localStorage.getItem('dashasafar-users')||'{}');}catch(e){users={};}
-try{sessionMobile=localStorage.getItem('dashasafar-session')||null;}catch(e){}
-const currentUser=()=>sessionMobile?users[sessionMobile]:null;
-const cleanMobile=v=>{let d=String(v||'').replace(/\D/g,'');
-if(d.length===12&&d.startsWith('91'))d=d.slice(2);
-if(d.length===11&&d.startsWith('0'))d=d.slice(1);return d;};
-const maskMobile=m=>m?'+91 ••••• '+m.slice(-5):'';
-function saveUsers(){try{localStorage.setItem('dashasafar-users',JSON.stringify(users));}catch(e){}}
-function applyRoleVisibility(){
-const u=currentUser(),role=u?u.role:'';
-const isDriver=role.includes('Driver'),isCustomer=!u||role.includes('Customer');
-if(currentView==='addCar'&&!isDriver)showView('account');
-if(currentView==='book'&&u&&!isCustomer)showView('addCar');
-document.querySelectorAll('[data-go]').forEach(b=>{
-if(b.dataset.go==='addCar')b.style.display=isDriver?'':'none';
-if(b.dataset.go==='book')b.style.display=isCustomer?'':'none';});
-const nav=[...document.querySelectorAll('.bottomnav button')].filter(b=>b.style.display!=='none');
-document.querySelector('.bottomnav').style.gridTemplateColumns=`repeat(${nav.length},1fr)`;
-const tiles=[...document.querySelectorAll('.service')].filter(b=>b.style.display!=='none');
-document.querySelector('.services').style.gridTemplateColumns=`repeat(${Math.max(1,tiles.length)},1fr)`;
-if(u&&isDriver&&!isCustomer)$('greeting').innerHTML=`Namaste,<br>${esc((u.name||'Driver').split(' ')[0])} ji`;
-}
+let pts=reverse?[...routeCoords].reverse():[...routeCoords];
+const from=reverse?destPlace:pickupPlace,to=reverse?pickupPlace:destPlace;
+if(pts.length<2&&from&&to){pts=[];for(let i=0;i<=60;i++)
+pts.push([from.lat+(to.lat-from.lat)*i/60,from.lon+(to.lon-from.lon)*i/60]);}
+if(!pts.length)return;
+placeCar({lat:pts[0][0],lon:pts[0][1]});
+if(routeLine)map.fitBounds(routeLine.getBounds(),{padding:[40,40]});
+const totalSteps=80;let step=0;stopSim();
+simTimer=setInterval(()=>{step++;
+const idx=Math.min(pts.length-1,Math.floor(step/totalSteps*(pts.length-1)));
+if(carMarker)carMarker.setLatLng(pts[idx]);
+if(step%10===0)map.panTo(pts[idx]);
+$('otpMsg').innerHTML='<span class="ok">▶ Car is moving on the map — '+
+(reverse?'returning home':'going to destination')+' · '+Math.round(step/totalSteps*100)+'%</span>';
+if(step>=totalSteps){stopSim();if(carMarker)carMarker.setLatLng(pts[pts.length-1]);
+if(reverse){stage=7;stopLive();}else stage=5;renderRide();}
+},250);}
 function renderAccount(){
 const u=currentUser(),logged=!!u;applyRoleVisibility();
 $('loginBox').style.display=logged?'none':'block';
