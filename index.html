@@ -93,6 +93,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--g2);background:#
 .avatar{border:0;cursor:pointer}.profilebox{background:#e7f3ee;border-radius:16px;padding:15px;line-height:1.55}
 .profilebox b{font-size:18px}.otpbox{display:none}.mobilewrap{display:grid;grid-template-columns:64px 1fr;gap:8px}
 .mobilewrap span{display:grid;place-items:center;background:#e7f3ee;border:1.5px solid #dfe3df;border-radius:14px;font-weight:900;color:var(--g)}
+.searchpill{display:flex;align-items:center;gap:12px;width:100%;background:#fff;border:1px solid #e3e7e3;border-radius:999px;padding:16px 18px;font-size:17px;font-weight:800;color:var(--ink);box-shadow:0 10px 30px rgba(20,35,28,.10);margin-top:16px;text-align:left}
+.searchpill small{display:block;font-size:12.5px;color:var(--mut);font-weight:600;margin-top:2px}
+.trustrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.trust{background:#fff;border:1px solid #e8eae7;border-radius:16px;padding:11px 8px;text-align:center;font-size:12px;font-weight:800;color:var(--g)}
+.trust span{display:block;font-size:20px;margin-bottom:4px}
+.bankbox{background:linear-gradient(145deg,#0b3d2e,#116149);color:#fff;border-radius:18px;padding:16px;line-height:1.55}
+.bankbox small{opacity:.85}.checklist{display:grid;gap:8px;margin-top:10px}
+.checkitem{display:flex;justify-content:space-between;gap:10px;background:#f7f8f7;border:1px solid #e3e7e3;border-radius:14px;padding:12px 13px;font-size:14px;font-weight:700}
+.checkitem b{color:var(--g2)}
 @media(max-width:430px){.hero h1{font-size:28px}#map{height:350px}.services{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <header><div class="wrap appbar" style="padding:0">
@@ -105,6 +114,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--g2);background:#
 <section class="hero" id="heroSec"><h1 id="greeting">Where are you going?</h1>
 <p>Long round trips with the <b>same driver and same car</b> — pickup, drop,
 wait or stay, and return home. Up to 1,000 km each way.</p>
+<button class="searchpill" data-go="book"><span style="font-size:22px">🔍</span><span>Where to?<small>Pickup → destination → same car brings you back home</small></span></button>
+<div class="trustrow"><div class="trust"><span>🛡️</span>Verified driver</div><div class="trust"><span>📍</span>Live trip map</div><div class="trust"><span>🔢</span>OTP start</div></div>
 <div class="services">
 <button class="service on" data-go="book" data-tripgo="round"><span>↩</span>Round trip</button>
 <button class="service" data-go="book" data-tripgo="oneway"><span>→</span>One-way</button>
@@ -218,6 +229,30 @@ document verification.</p>
 <h2 style="margin-top:22px">My added cars</h2><div id="myCars"></div>
 </section>
 
+<section class="card" id="bankSec"><h2>🏦 Driver bank account</h2>
+<p class="hint">For <b>driver / car owner payouts</b>. Trip money is paid to this bank account
+(or UPI) after the journey is completed. For safety we save only the <b>last 4 digits</b>
+in this web demo — full account number is never shown to customers.</p>
+<div id="bankSummary"></div>
+<label>Account holder name</label><input id="bankHolder" placeholder="Name as in bank account" autocomplete="name">
+<label>Bank name</label><input id="bankName" placeholder="Example: State Bank of India">
+<div class="row"><div><label>Account number</label><input id="bankAcc" inputmode="numeric" maxlength="18" placeholder="9–18 digit account number"></div>
+<div><label>Confirm account number</label><input id="bankAcc2" inputmode="numeric" maxlength="18" placeholder="Type again"></div></div>
+<div class="row"><div><label>IFSC code</label><input id="bankIfsc" maxlength="11" placeholder="Example: SBIN0123456" style="text-transform:uppercase"></div>
+<div><label>Account type</label><select id="bankType"><option>Savings</option><option>Current</option></select></div></div>
+<label>UPI ID for payout (optional)</label><input id="bankUpi" placeholder="Example: name@okhdfcbank">
+<div class="status" id="bankStatus">Add bank account to receive driver payouts. Live version: bank verification by penny-drop before first payout.</div>
+<button class="cta dark" id="saveBankBtn">Save bank account</button>
+<button class="tool" id="removeBankBtn" style="width:100%;margin-top:9px;color:var(--bad);display:none">Remove bank account</button>
+<h2 style="margin-top:22px">Driver earnings</h2>
+<div class="checklist">
+<div class="checkitem"><span>Pending payout</span><b id="pendingPayout">₹0</b></div>
+<div class="checkitem"><span>Paid to bank / UPI</span><b>₹0</b></div>
+<div class="checkitem"><span>Payout time</span><b>After trip completion</b></div></div>
+<h2 style="margin-top:22px">Driver onboarding checklist</h2>
+<div class="checklist" id="driverChecklist"></div>
+</section>
+
 <section class="card fare" id="fareSec"><h2>3 · Fare</h2><div id="fareRows"></div>
 <p class="hint">Total includes driver allowance and estimated tolls. No hidden charges.</p></section>
 
@@ -307,7 +342,7 @@ const $=id=>document.getElementById(id),inr=n=>'₹'+Math.round(n).toLocaleStrin
 const num=id=>Math.max(0,parseInt($(id).value||'0',10)||0);
 /* ---------- Tabs: one screen at a time ---------- */
 const VIEWS={home:['heroSec','install','howSec'],book:['booking','chooseCar','fareSec','paySec'],
-addCar:['addCar'],trip:['trip','extraSec'],account:['account']};
+addCar:['addCar','bankSec'],trip:['trip','extraSec'],account:['account']};
 let currentView='home';
 function showView(view){
 const u=typeof currentUser==='function'?currentUser():null,role=u?u.role:'';
@@ -702,8 +737,21 @@ const canDrive=!!u&&role.includes('Driver');
 document.querySelectorAll('[data-go="addCar"]').forEach(b=>b.style.display=canDrive?'':'none');
 document.querySelectorAll('[data-go="book"],[data-go="trip"]').forEach(b=>b.style.display=canBook?'':'none');
 }
+function renderBank(){
+const u=currentUser(),b=u&&u.bank;
+$('bankSummary').innerHTML=b?`<div class="bankbox"><small>🏦 Payout bank account</small><br><b>${esc(b.holder)}</b><br>${esc(b.bank)} · ${esc(b.type)}<br>Account ••••${esc(b.last4)} · IFSC ${esc(b.ifsc)}${b.upi?'<br>UPI '+esc(b.upi):''}<br><small>✓ Saved for driver payouts (demo — penny-drop verification in live version)</small></div>`:'';
+$('removeBankBtn').style.display=b?'block':'none';
+if(b){$('bankHolder').value=b.holder;$('bankName').value=b.bank;$('bankIfsc').value=b.ifsc;$('bankType').value=b.type;$('bankUpi').value=b.upi||'';}
+const hasCar=customCars.length>0;
+$('driverChecklist').innerHTML=[
+['Mobile account',!!u],['Car added',hasCar],
+['RC / insurance / licence ticked',hasCar],
+['Bank account for payout',!!b],
+['Verification by DaShaSafar',false]
+].map(x=>`<div class="checkitem"><span>${x[1]?'✅':'⬜'} ${x[0]}</span><b>${x[1]?'Done':'Pending'}</b></div>`).join('');
+}
 function renderAccount(){
-const u=currentUser(),logged=!!u;applyRoleVisibility();
+const u=currentUser(),logged=!!u;applyRoleVisibility();renderBank();
 $('loginBox').style.display=logged?'none':'block';
 $('profileBox').style.display=logged?'block':'none';
 $('avatarBtn').textContent=logged?(u.name||'U').trim().charAt(0).toUpperCase():'👤';
@@ -803,6 +851,25 @@ renderMyCars();render();
 st.className='status';st.innerHTML=`<b>${esc(model)} (${esc(plate)}) added ✓</b><br>`+
 `It is now selected in <b>Choose your car</b> above. Live activation after document verification.`;
 showView(currentUser()&&currentUser().role.includes('Customer')?'book':'addCar');};
+$('saveBankBtn').onclick=()=>{
+const u=currentUser(),st=$('bankStatus');
+if(!u||!u.role.includes('Driver')){st.className='status warnbox';
+st.innerHTML='Please login as <b>Driver / Car owner</b> or <b>Both</b> first, then add bank account.';showView('account');return;}
+const holder=$('bankHolder').value.trim(),bank=$('bankName').value.trim(),
+acc=$('bankAcc').value.replace(/\D/g,''),acc2=$('bankAcc2').value.replace(/\D/g,''),
+ifsc=$('bankIfsc').value.trim().toUpperCase(),upi=$('bankUpi').value.trim();
+if(holder.length<3||bank.length<3){st.className='status err';st.textContent='Please enter account holder name and bank name.';return;}
+if(!/^\d{9,18}$/.test(acc)){st.className='status err';st.textContent='Please enter a correct 9–18 digit bank account number.';return;}
+if(acc!==acc2){st.className='status err';st.textContent='Account number and confirm account number do not match.';return;}
+if(!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)){st.className='status err';st.textContent='Please enter a correct 11-character IFSC code, example SBIN0123456.';return;}
+if(upi&&!/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upi)){st.className='status err';st.textContent='UPI ID looks incorrect. Example: name@okhdfcbank';return;}
+u.bank={holder,bank,last4:acc.slice(-4),ifsc,type:$('bankType').value,upi};
+saveUsers();$('bankAcc').value='';$('bankAcc2').value='';renderBank();
+st.className='status';st.innerHTML=`<b>Bank account saved ✓</b> ${esc(bank)} ••••${acc.slice(-4)} — driver payouts will come here after trip completion.`;
+alert('Driver bank account saved ✓\n'+bank+' ••••'+acc.slice(-4));};
+$('removeBankBtn').onclick=()=>{const u=currentUser();if(!u)return;
+delete u.bank;saveUsers();renderBank();
+$('bankStatus').className='status warnbox';$('bankStatus').textContent='Bank account removed. Add a bank account to receive driver payouts.';};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
 if(b.dataset.tripgo)setTripType(b.dataset.tripgo);
 showView(b.dataset.go);});
