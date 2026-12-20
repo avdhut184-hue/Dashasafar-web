@@ -285,6 +285,9 @@ Demo driver/payments until live backend, driver network + UPI gateway are connec
 </nav>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+window.addEventListener('error',e=>{try{const d=document.createElement('div');
+d.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:2000;background:#fdecea;color:#b3261e;border-radius:12px;padding:12px;font-weight:700';
+d.textContent='Something went wrong: '+(e.message||'please reload');document.body.appendChild(d);}catch(_){}});
 const CARS=[
 {id:'swift',name:'Maruti Swift',pax:3,ac:12,non:10},
 {id:'dzire',name:'Maruti Dzire',pax:4,ac:14,non:12},
@@ -567,7 +570,7 @@ pay==='half'?`${inr(half)} advance by ${method} (demo), ${inr(q.total-half)} aft
 $('book').onclick=()=>{
 if(!currentUser()){$('accStatus').className='status warnbox';
 $('accStatus').innerHTML='Please <b>create account / login with mobile number</b> first, then confirm booking.';
-showView('account');return;}
+showView('account');alert('Please create account / login with mobile number first, then confirm booking.');return;}
 if(!pickupPlace){const m=localPlaces($('pickup').value.trim())[0];if(m)pickupPlace=m;}
 if(!destPlace){const m=localPlaces($('dest').value.trim())[0];if(m)destPlace=m;}
 if(pickupPlace&&destPlace&&(num('going')===300)){updateRoute();}
@@ -695,6 +698,7 @@ $('myTrips').innerHTML=trips.length?trips.slice().reverse().map(t=>
 :'<p class="hint">No trips saved yet. Your confirmed bookings will appear here.</p>';
 }}
 function sendOtp(){
+$('accStatus').className='status';$('accStatus').textContent='Sending OTP…';
 const mobile=cleanMobile($('accMobile').value),name=$('accName').value.trim(),st=$('accStatus');
 if(!/^[6-9]\d{9}$/.test(mobile)){st.className='status err';
 st.innerHTML='Please enter a correct <b>10-digit Indian mobile number</b>.';return;}
