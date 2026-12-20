@@ -103,8 +103,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--g2);background:#
 <p>Long round trips with the <b>same driver and same car</b> — pickup, drop,
 wait or stay, and return home. Up to 1,000 km each way.</p>
 <div class="services">
-<button class="service on" data-go="booking"><span>↩</span>Round trip</button>
-<button class="service" data-go="booking"><span>🚗</span>Same car</button>
+<button class="service on" data-go="booking" data-tripgo="round"><span>↩</span>Round trip</button>
+<button class="service" data-go="booking" data-tripgo="oneway"><span>→</span>One-way</button>
 <button class="service" data-go="addCar"><span>➕</span>Add car</button>
 <button class="service" data-go="trip"><span>🧭</span>My ride</button>
 </div></section>
@@ -134,6 +134,11 @@ Same number works for customer booking and for adding your car.</p>
 <div id="profileBox" style="display:none">
 <div class="profilebox" id="profileText"></div>
 <label>Edit name</label><input id="editName" placeholder="Full name">
+<label>My account type</label><select id="editRole">
+<option value="Customer">Customer — book rides only</option>
+<option value="Driver / Car owner">Driver / Car owner — add car &amp; drive</option>
+<option value="Customer + Driver">Both customer and driver</option></select>
+<p class="hint">Customer account will not show Add Car / RC. Driver account will show Add Car / RC and documents.</p>
 <div class="row" style="margin-top:10px">
 <button class="tool primary" id="saveProfileBtn">Save profile</button>
 <button class="tool" id="logoutBtn">Logout</button></div>
@@ -141,7 +146,10 @@ Same number works for customer booking and for adding your car.</p>
 <h2 style="margin-top:20px">My saved trips</h2><div id="myTrips"></div>
 </div></section>
 
-<section class="card" id="booking"><h2>Plan your round trip</h2>
+<section class="card" id="booking"><h2 id="bookingTitle">Plan your trip</h2>
+<label>Trip type</label><div class="seg" id="tripType" style="grid-template-columns:1fr 1fr">
+<button data-trip="round" class="on">↩ Round trip</button><button data-trip="oneway">→ One-way trip</button></div>
+<p class="hint" id="tripTypeHint">Round trip: same driver and same car bring you back home.</p>
 <div id="map" aria-label="DaShaSafar live map"></div>
 <div class="maptools">
 <button class="tool primary" id="currentBtn">◎ Use my current location</button>
@@ -163,16 +171,16 @@ Suggestions will appear while typing. You can also tap the map to place pins.</d
 Route may vary going or coming — first <b>5 extra km each way free</b>; beyond that only the excess is charged.</p>
 <div class="row"><div><label>Pickup date</label><input id="date" type="date"></div>
 <div><label>Pickup time</label><input id="time" type="time"></div></div>
-<label>Return</label><div class="seg" id="returnType">
+<div id="returnOptions"><label>Return</label><div class="seg" id="returnType">
 <button data-days="1" class="on">Same day</button><button data-days="2">Next day</button><button data-days="3">Multi-day</button></div>
-<div class="row"><div><label>Trip days</label><input id="days" type="number" min="1" max="30" value="1" inputmode="numeric"></div>
-<div><label>Passengers</label><input id="pax" type="number" min="1" max="7" value="3" inputmode="numeric"></div></div>
-<div class="row"><div><label>Luggage bags</label><input id="bags" type="number" min="0" max="10" value="2" inputmode="numeric"></div>
+<div><label>Trip days</label><input id="days" type="number" min="1" max="30" value="1" inputmode="numeric"></div>
+</div><div class="row"><div><label>Passengers</label><input id="pax" type="number" min="1" max="7" value="3" inputmode="numeric"></div>
+<div><label>Luggage bags</label><input id="bags" type="number" min="0" max="10" value="2" inputmode="numeric"></div>
 <div><label>Journey view</label><select id="viewMode"><option value="customer">Customer view</option><option value="driver">Driver view</option></select></div></div>
 <label>Note for driver (optional)</label><textarea id="note" rows="2" placeholder="Example: 1 stop for food, elderly passenger, extra waiting"></textarea>
 </section>
 
-<section class="card"><h2>Choose your car</h2>
+<section class="card" id="chooseCar"><h2>Choose your car</h2>
 <div class="seg" id="acSeg" style="grid-template-columns:1fr 1fr">
 <button data-ac="1" class="on">AC</button><button data-ac="0">Non-AC (−₹2/km)</button></div>
 <div id="cars"></div><div class="warn" id="capWarn"></div>
@@ -203,11 +211,11 @@ document verification.</p>
 <h2 style="margin-top:22px">My added cars</h2><div id="myCars"></div>
 </section>
 
-<section class="card fare"><h2>3 · Fare</h2><div id="fareRows"></div>
+<section class="card fare" id="fareSec"><h2>3 · Fare</h2><div id="fareRows"></div>
 <p class="hint">Includes driver allowance ₹500/day and estimated tolls ₹2/km.
 Example check: 300 + 300 km Dzire AC = ₹10,100.</p></section>
 
-<section class="card"><h2>4 · Payment — your choice</h2>
+<section class="card" id="paySec"><h2>4 · Payment — your choice</h2>
 <div class="pay" id="pay">
 <button data-pay="full" class="on">Whole amount with booking<small>UPI now, nothing to pay later.</small></button>
 <button data-pay="half">Half now, half after return home<small id="halfTxt">50% advance + 50% later by UPI or cash.</small></button>
@@ -277,7 +285,7 @@ const CARS=[
 {id:'ertiga',name:'Maruti Ertiga',pax:6,ac:17,non:15},
 {id:'crysta',name:'Innova Crysta',pax:7,ac:24,non:22}];
 const STAGES=['Booking confirmed','Driver arriving','Driver reached pickup','OTP verified','Ride started — going','Reached destination','Return ride started','Reached home','Final payment done'];
-let car=CARS[1],ac=true,pay='full',method='UPI',otp='',stage=-1;
+let car=CARS[1],ac=true,pay='full',method='UPI',otp='',stage=-1,tripType='round';
 let pickupPlace=null,destPlace=null,routeCoords=[],routeKm=null,pinMode=null,simTimer=null,watchId=null;
 let customCars=[];try{customCars=JSON.parse(localStorage.getItem('dashasafar-cars')||'[]');}catch(e){customCars=[];}
 const allCars=()=>[...CARS,...customCars];
@@ -353,9 +361,9 @@ $('routeTime').textContent='road route service busy — distance is an estimate,
 routeLine=L.polyline(routeCoords,{color:'#116149',weight:6,opacity:.9}).addTo(map);
 map.fitBounds(routeLine.getBounds(),{padding:[40,40]});
 const km=Math.max(1,Math.round(routeKm));
-$('going').value=km;$('ret').value=km;$('actG').value=km;$('actR').value=km;
+$('going').value=km;$('ret').value=tripType==='oneway'?0:km;$('actG').value=km;$('actR').value=tripType==='oneway'?0:km;
 setStatus(`<b>${esc(shortName(pickupPlace.name))}</b> → <b>${esc(shortName(destPlace.name))}</b><br>`+
-`Road distance <b>${km} km going + ${km} km return = ${km*2} km</b>. Fare below updated automatically.`+
+tripType==='oneway'?`Road distance <b>${km} km one-way</b>. Fare below updated automatically.`:`Road distance <b>${km} km going + ${km} km return = ${km*2} km</b>. Fare below updated automatically.`+
 (km>1000?'<br><b>Note:</b> DaShaSafar supports up to 1,000 km each way.':''));
 render();
 }
@@ -427,11 +435,11 @@ meMarker=L.circleMarker([lat,lon],{radius:9,color:'#fff',weight:3,fillColor:'#17
 $('currentBtn').onclick=()=>useCurrentLocation(false);
 
 /* ---------- Fare / options ---------- */
-function quote(){const g=num('going'),r=num('ret'),d=Math.max(1,num('days'));
+function quote(){const g=num('going'),r=tripType==='oneway'?0:num('ret'),d=tripType==='oneway'?1:Math.max(1,num('days'));
 const rate=ac?car.ac:car.non,km=g+r,dist=km*rate,allow=d*500,toll=km*2;
 return{g,r,d,rate,km,dist,allow,toll,total:dist+allow+toll};}
 function extraCharge(q){const leg=(est,act)=>Math.max(0,(act-est)-5)*q.rate;
-return leg(q.g,num('actG'))+leg(q.r,num('actR'));}
+return leg(q.g,num('actG'))+(tripType==='oneway'?0:leg(q.r,num('actR')));}
 function render(){
 const q=quote(),pax=num('pax');
 $('wholeKm').textContent=q.km+' km';
@@ -447,7 +455,7 @@ const over=pax>car.pax,tooFar=q.g>1000||q.r>1000,noPlaces=!pickupPlace||!destPla
 const w=$('capWarn');w.style.display=(over||tooFar)?'block':'none';
 w.textContent=tooFar?'DaShaSafar supports up to 1,000 km each way.':
 over?`${car.name} carries ${car.pax} passengers + driver = ${car.pax+1} people. Please choose a bigger car.`:'';
-$('book').disabled=over||tooFar||q.g<1||q.r<1;
+$('book').disabled=over||tooFar||q.g<1||(tripType==='round'&&q.r<1);
 $('book').textContent=noPlaces?'Select pickup + destination on map, then confirm (demo)':
 'Confirm booking (demo — no real payment)';
 const half=Math.ceil(q.total/2);
@@ -456,12 +464,21 @@ $('fareRows').innerHTML=
 <div><span>Driver allowance (${q.d} day${q.d>1?'s':''})</span><b>${inr(q.allow)}</b></div>
 <div><span>Estimated tolls</span><b>${inr(q.toll)}</b></div>
 <div class="tot"><span>Total</span><span>${inr(q.total)}</span></div>
-<div><span>Half now / half after home</span><b>${inr(half)} / ${inr(q.total-half)}</b></div>`;
+<div><span>Half now / half after trip</span><b>${inr(half)} / ${inr(q.total-half)}</b></div>`;
 $('halfTxt').textContent=`${inr(half)} advance + ${inr(q.total-half)} after return home, UPI or cash.`;
 $('extraOut').innerHTML=`Total extra charge <b>${inr(extraCharge(q))}</b> (first 5 extra km each way free).`;
 if(stage>=0)renderRide();
 }
 ['going','ret','days','pax','actG','actR'].forEach(id=>$(id).addEventListener('input',render));
+function setTripType(t){tripType=t;
+document.querySelectorAll('#tripType button').forEach(x=>x.classList.toggle('on',x.dataset.trip===t));
+$('returnOptions').style.display=t==='oneway'?'none':'block';
+$('ret').disabled=t==='oneway';if(t==='oneway'){$('ret').value=0;$('days').value=1;}
+else if(num('ret')<1)$('ret').value=num('going');
+$('tripTypeHint').textContent=t==='oneway'?'One-way trip: pickup to destination only, no return. Fare is for going km only.':'Round trip: same driver and same car bring you back home.';
+$('bookingTitle').textContent=t==='oneway'?'Plan your one-way trip':'Plan your round trip';
+if(pickupPlace&&destPlace)updateRoute();else render();}
+document.querySelectorAll('#tripType button').forEach(b=>b.onclick=()=>setTripType(b.dataset.trip));
 document.querySelectorAll('#acSeg button').forEach(b=>b.onclick=()=>{
 ac=b.dataset.ac==='1';document.querySelectorAll('#acSeg button').forEach(x=>x.classList.toggle('on',x===b));render();});
 document.querySelectorAll('#returnType button').forEach(b=>b.onclick=()=>{
@@ -495,7 +512,7 @@ $('otpShow').textContent=otp;$('otpIn').value='';
 $('otpMsg').textContent='Journey cannot start before OTP verification.';
 localStorage.setItem('dashasafar-trip',JSON.stringify({pickupPlace,destPlace,pay,method,car:car.id,ac,at:Date.now()}));
 const u=currentUser();if(u){u.trips=u.trips||[];u.trips.push({
-route:shortName(pickupPlace.name)+' → '+shortName(destPlace.name)+' → home',
+route:shortName(pickupPlace.name)+' → '+shortName(destPlace.name)+(tripType==='oneway'?' · One-way':' → home'),
 when:($('date').value||'')+' '+($('time').value||''),car:car.name,total:q.total,
 pay:pay+' · '+method});saveUsers();renderAccount();}
 renderRide();$('trip').scrollIntoView({behavior:'smooth'});};
@@ -504,23 +521,26 @@ const q=quote(),view=$('viewMode').value;
 const when=($('date').value||'')+' '+($('time').value||'');
 $('tripBody').innerHTML=
 `<p><b>${esc(shortName(pickupPlace?pickupPlace.name:$('pickup').value))}</b> → `+
-`<b>${esc(shortName(destPlace?destPlace.name:$('dest').value))}</b> → back home<br>`+
-`${q.g} km going + ${q.r} km return · ${car.name} ${ac?'AC':'Non-AC'} · ${num('pax')} passengers (${car.pax}+driver=${car.pax+1}) · ${num('bags')} bags<br>`+
+`<b>${esc(shortName(destPlace?destPlace.name:$('dest').value))}</b>${tripType==='oneway'?' · One-way':' → back home'}<br>`+
+`${tripType==='oneway'?q.g+' km one-way':q.g+' km going + '+q.r+' km return'} · ${car.name} ${ac?'AC':'Non-AC'} · ${num('pax')} passengers (${car.pax}+driver=${car.pax+1}) · ${num('bags')} bags<br>`+
 `Pickup: ${esc(when)} · ${q.d} day${q.d>1?'s':''} · Total <b>${inr(q.total)}</b></p>`+
 (view==='customer'
 ?`<p>Driver preview: <b>Ramesh ✓ Verified</b> · phone +91 ••••• 43210 (masked)<br>`+
 `Car plate: ${stage>=2?'<b>MH 12 DS 2026</b> (check this plate)':'shown in full when driver reaches pickup'}<br>${payText(q)}</p>`
 :`<p><b>Driver view:</b> Customer first name only · phone masked · exact pickup shared after booking.<br>`+
 `Collect: ${payText(q)}<br>Do not start before OTP verification.</p>`);
-$('steps').innerHTML=STAGES.map((s,i)=>
-`<div class="step ${i<stage?'done':i===stage?'now':''}"><i>${i<stage?'✓':i+1}</i><span>${s}</span></div>`).join('');
+const stageList=tripType==='oneway'?STAGES.filter((_,i)=>![6,7].includes(i)).map(x=>x.replace('Final payment done','Final payment done')):STAGES;
+$('steps').innerHTML=stageList.map((s,di)=>{const i=tripType==='oneway'&&di>=6?8:di;return
+`<div class="step ${i<stage?'done':i===stage?'now':''}"><i>${i<stage?'✓':di+1}</i><span>${s}</span></div>`}).join('');
 $('otpBox').style.display=(stage===2)?'block':'none';
 const A=[];
 if(stage===0)A.push(['Driver is arriving (demo)','dark',()=>{stage=1;simulateArriving();}]);
 if(stage===1)A.push(['Driver reached pickup (demo)','dark',()=>{stage=2;stopSim();placeCar(pickupPlace);renderRide();}]);
 if(stage===3)A.push(['▶ Start ride','',()=>{stage=4;startLive();simulateRoute(false);}]);
 if(stage===4)A.push(['Reached destination','dark',()=>{stage=5;stopSim();placeCar(destPlace);renderRide();}]);
-if(stage===5)A.push(['▶ Start return ride — same driver, same car','',()=>{stage=6;simulateRoute(true);}]);
+if(stage===5&&tripType==='round')A.push(['▶ Start return ride — same driver, same car','',()=>{stage=6;simulateRoute(true);}]);
+if(stage===5&&tripType==='oneway'){const due=(pay==='full'?0:pay==='half'?q.total-Math.ceil(q.total/2):q.total)+extraCharge(q);
+A.push([due>0?`Pay final ${inr(due)} by UPI / cash (demo)`:'Finish trip — fully paid','',()=>{stage=8;stopLive();renderRide();}]);}
 if(stage===6)A.push(['Reached home','dark',()=>{stage=7;stopSim();stopLive();placeCar(pickupPlace);renderRide();}]);
 if(stage===7){const due=(pay==='full'?0:pay==='half'?q.total-Math.ceil(q.total/2):q.total)+extraCharge(q);
 A.push([due>0?`Pay final ${inr(due)} by UPI / cash (demo)`:'Finish trip — fully paid','',()=>{stage=8;renderRide();}]);}
@@ -530,7 +550,7 @@ A.forEach(([label,cls,fn])=>{const b=document.createElement('button');
 b.className='cta '+cls;b.textContent=label;b.onclick=fn;$('rideActions').appendChild(b);});
 if(stage===2)$('otpMsg').innerHTML='Driver reached pickup. <b>Check plate MH 12 DS 2026</b>, then verify OTP below. '+
 (pay==='pickup'?'Payment unlocks only after OTP.':'');
-if(stage===8)$('otpMsg').innerHTML='<span class="ok">✓ Home again · Fully paid · Location sharing stopped.</span>';
+if(stage===8)$('otpMsg').innerHTML='<span class="ok">✓ '+(tripType==='oneway'?'Reached destination':'Home again')+' · Fully paid · Location sharing stopped.</span>';
 }
 $('otpBtn').onclick=()=>{const ok=$('otpIn').value.trim()===otp&&otp;
 if(ok&&stage===2){stage=3;$('otpMsg').innerHTML='<span class="ok">✓ OTP verified — correct driver &amp; car. '+
@@ -575,8 +595,23 @@ if(d.length===12&&d.startsWith('91'))d=d.slice(2);
 if(d.length===11&&d.startsWith('0'))d=d.slice(1);return d;};
 const maskMobile=m=>m?'+91 ••••• '+m.slice(-5):'';
 function saveUsers(){try{localStorage.setItem('dashasafar-users',JSON.stringify(users));}catch(e){}}
+function applyRoleVisibility(){
+const u=currentUser(),role=u?u.role:'';
+const isDriver=role.includes('Driver'),isCustomer=!u||role.includes('Customer');
+const show=(id,on)=>{const el=$(id);if(el)el.style.display=on?'block':'none';};
+show('booking',isCustomer);show('chooseCar',isCustomer);show('fareSec',isCustomer);show('paySec',isCustomer);
+show('addCar',isDriver);
+document.querySelectorAll('[data-go]').forEach(b=>{
+if(b.dataset.go==='addCar')b.style.display=isDriver?'':'none';
+if(b.dataset.go==='booking')b.style.display=isCustomer?'':'none';});
+const nav=[...document.querySelectorAll('.bottomnav button')].filter(b=>b.style.display!=='none');
+document.querySelector('.bottomnav').style.gridTemplateColumns=`repeat(${nav.length},1fr)`;
+const tiles=[...document.querySelectorAll('.service')].filter(b=>b.style.display!=='none');
+document.querySelector('.services').style.gridTemplateColumns=`repeat(${Math.max(1,tiles.length)},1fr)`;
+if(u&&isDriver&&!isCustomer)$('greeting').innerHTML=`Namaste,<br>${esc((u.name||'Driver').split(' ')[0])} ji`;
+}
 function renderAccount(){
-const u=currentUser(),logged=!!u;
+const u=currentUser(),logged=!!u;applyRoleVisibility();
 $('loginBox').style.display=logged?'none':'block';
 $('profileBox').style.display=logged?'block':'none';
 $('avatarBtn').textContent=logged?(u.name||'U').trim().charAt(0).toUpperCase():'👤';
@@ -584,7 +619,7 @@ $('greeting').innerHTML=logged?`Where are you going,<br>${esc((u.name||'friend')
 if(logged){
 $('profileText').innerHTML=`<b>${esc(u.name)}</b><br>${maskMobile(sessionMobile)} · ${esc(u.role)}<br>`+
 `<span class="ok">✓ Mobile verified</span> · Member since ${esc(u.created||'')}`;
-$('editName').value=u.name||'';
+$('editName').value=u.name||'';$('editRole').value=u.role||'Customer';
 $('ownerName').value=u.name||'';$('ownerMobile').value=sessionMobile;
 const trips=u.trips||[];
 $('myTrips').innerHTML=trips.length?trips.slice().reverse().map(t=>
@@ -619,7 +654,7 @@ alert(isNew?'Account created ✓ Welcome to DaShaSafar, '+users[sessionMobile].n
 'Welcome back, '+users[sessionMobile].name+'!');};
 $('saveProfileBtn').onclick=()=>{const u=currentUser();if(!u)return;
 const n=$('editName').value.trim();if(n.length<2)return alert('Please enter your name.');
-u.name=n;saveUsers();renderAccount();alert('Profile saved ✓');};
+u.name=n;u.role=$('editRole').value;saveUsers();renderAccount();alert('Profile saved ✓');};
 $('logoutBtn').onclick=()=>{sessionMobile=null;
 try{localStorage.removeItem('dashasafar-session');}catch(e){}renderAccount();
 $('account').scrollIntoView({behavior:'smooth'});};
@@ -670,6 +705,7 @@ st.className='status';st.innerHTML=`<b>${esc(model)} (${esc(plate)}) added ✓</
 `It is now selected in <b>Choose your car</b> above. Live activation after document verification.`;
 document.querySelector('#booking').scrollIntoView({behavior:'smooth'});};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
+if(b.dataset.tripgo)setTripType(b.dataset.tripgo);
 document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.toggle('on',x===b));
 if(b.dataset.go==='top')window.scrollTo({top:0,behavior:'smooth'});
 else{const el=document.getElementById(b.dataset.go);if(el)el.scrollIntoView({behavior:'smooth'});}});
