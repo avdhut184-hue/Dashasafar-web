@@ -157,13 +157,13 @@ Same number works for customer booking and for adding your car.</p>
 <label>Trip type</label><div class="seg" id="tripType" style="grid-template-columns:1fr 1fr">
 <button data-trip="round" class="on">↩ Round trip</button><button data-trip="oneway">→ One-way trip</button></div>
 <p class="hint" id="tripTypeHint">Round trip: same driver and same car bring you back home.</p>
-<div id="map" aria-label="DaShaSafar live map"></div>
+<div id="bookMapSlot"></div><div id="mapWrap"><div id="map" aria-label="DaShaSafar live map"></div>
 <div class="maptools">
 <button class="tool primary" id="currentBtn">◎ Use my current location</button>
 <button class="tool" id="swapBtn">⇅ Swap pickup / drop</button>
 <button class="tool" id="pinPickupBtn">📍 Tap map: set pickup</button>
 <button class="tool" id="pinDropBtn">🏁 Tap map: set destination</button>
-</div>
+</div></div>
 <div class="pinlabel"><span class="dot pick"></span> Pickup location</div>
 <div class="placewrap"><input id="pickup" placeholder="Search pickup — area, village, city, landmark" autocomplete="off">
 <div class="suggest" id="pickupSuggest"></div></div>
@@ -219,8 +219,7 @@ document verification.</p>
 </section>
 
 <section class="card fare" id="fareSec"><h2>3 · Fare</h2><div id="fareRows"></div>
-<p class="hint">Includes driver allowance ₹500/day and estimated tolls ₹2/km.
-Example check: 300 + 300 km Dzire AC = ₹10,100.</p></section>
+<p class="hint">Total includes driver allowance and estimated tolls. No hidden charges.</p></section>
 
 <section class="card" id="paySec"><h2>4 · Payment — your choice</h2>
 <div class="pay" id="pay">
@@ -237,7 +236,7 @@ in-app calling, live location stops when the trip ends.</p>
 <button class="cta" id="book">Confirm booking (demo — no real payment)</button>
 </section>
 
-<section class="card" id="trip"><h2>5 · Your ride — start to finish</h2>
+<section class="card" id="trip"><h2>Your ride</h2><div id="tripMapSlot"></div>
 <div id="tripBody"><p class="hint">Confirm a booking above and all ride options will appear here:
 driver arriving, driver reached pickup, OTP verify, <b>Start ride</b>, reached destination,
 start return, reached home and final payment.</p></div>
@@ -291,9 +290,14 @@ const CARS=[
 {id:'dzire',name:'Maruti Dzire',pax:4,ac:14,non:12},
 {id:'ertiga',name:'Maruti Ertiga',pax:6,ac:17,non:15},
 {id:'crysta',name:'Innova Crysta',pax:7,ac:24,non:22}];
-const STAGES=['Booking confirmed','Driver arriving','Driver reached pickup','OTP verified','Ride started — going','Reached destination','Return ride started','Reached home','Final payment done'];
+const STAGES=['Finding nearby cab','Driver accepted — arriving','Driver reached pickup','OTP verified','Ride started — travelling','Reached destination','Return ride started','Reached home','Final payment done'];
 let car=CARS[1],ac=true,pay='full',method='UPI',otp='',stage=-1,tripType='round';
 let pickupPlace=null,destPlace=null,routeCoords=[],routeKm=null,pinMode=null,simTimer=null,watchId=null;
+let assignedDriver=null,nearbyDrivers=[],acceptTimer=null,etaTimer=null,bookingAt=null;
+const DRIVER_POOL=[
+{name:'Ramesh',rating:'4.9',plate:'MH 12 DS 2026',phone:'+91 ••••• 43210',km:1.2,eta:4,off:[0.010,-0.008]},
+{name:'Suresh',rating:'4.8',plate:'KA 05 DS 1188',phone:'+91 ••••• 77890',km:2.1,eta:7,off:[-0.014,0.011]},
+{name:'Imran',rating:'4.9',plate:'MH 14 DS 5521',phone:'+91 ••••• 20934',km:3.0,eta:9,off:[0.018,0.016]}];
 let customCars=[];try{customCars=JSON.parse(localStorage.getItem('dashasafar-cars')||'[]');}catch(e){customCars=[];}
 const allCars=()=>[...CARS,...customCars];
 const $=id=>document.getElementById(id),inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
@@ -312,12 +316,15 @@ if(el)el.style.display=v===view?'block':'none';}));
 document.querySelectorAll('.bottomnav button').forEach(x=>
 x.classList.toggle('on',x.dataset.go===view));
 window.scrollTo({top:0,behavior:'instant'});
-if(view==='book'&&typeof map!=='undefined'&&map)setTimeout(()=>map.invalidateSize(),250);
+const mw=$('mapWrap');
+if(mw){if(view==='trip')$('tripMapSlot').appendChild(mw);
+else if(view==='book')$('bookMapSlot').after(mw);}
+if(typeof map!=='undefined'&&map)setTimeout(()=>map.invalidateSize(),250);
 }
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- Map ---------- */
-let map,pickMarker,dropMarker,meMarker,carMarker,routeLine;
+let map,pickMarker,dropMarker,meMarker,carMarker,routeLine,cabMarkers=[];
 function pinIcon(color,label){return L.divIcon({className:'',html:
 `<div style="background:${color};color:#fff;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:grid;place-items:center"><span style="transform:rotate(45deg);font-size:15px">${label}</span></div>`,
 iconSize:[34,34],iconAnchor:[17,32]});}
@@ -355,9 +362,17 @@ if(pickupPlace)pickMarker=L.marker([pickupPlace.lat,pickupPlace.lon],{icon:pinIc
 .addTo(map).bindPopup('<b>Pickup</b><br>'+esc(pickupPlace.name));
 if(destPlace)dropMarker=L.marker([destPlace.lat,destPlace.lon],{icon:pinIcon('#0b3d2e','🏁')})
 .addTo(map).bindPopup('<b>Destination</b><br>'+esc(destPlace.name));
+showNearbyCabs();
 const pts=[pickupPlace,destPlace].filter(Boolean).map(p=>[p.lat,p.lon]);
 if(pts.length===1)map.setView(pts[0],14);
 if(pts.length===2)map.fitBounds(pts,{padding:[45,45]});
+}
+function showNearbyCabs(){
+cabMarkers.forEach(m=>map.removeLayer(m));cabMarkers=[];nearbyDrivers=[];
+if(!pickupPlace||stage>=1)return;
+nearbyDrivers=DRIVER_POOL.map(d=>({...d,lat:pickupPlace.lat+d.off[0],lon:pickupPlace.lon+d.off[1]}));
+nearbyDrivers.forEach(d=>{const m=L.marker([d.lat,d.lon],{icon:pinIcon('#1769e0','🚕')})
+.addTo(map).bindPopup(`<b>Nearby cab</b><br>${d.km} km away · ${d.eta} min`);cabMarkers.push(m);});
 }
 async function updateRoute(){
 if(routeLine){map.removeLayer(routeLine);routeLine=null;}
@@ -483,11 +498,9 @@ $('book').textContent=noPlaces?'Select pickup + destination on map, then confirm
 'Confirm booking (demo — no real payment)';
 const half=Math.ceil(q.total/2);
 $('fareRows').innerHTML=
-`<div><span>${car.name} ${ac?'AC':'Non-AC'} · ${q.km} km × ${inr(q.rate)}</span><b>${inr(q.dist)}</b></div>
-<div><span>Driver allowance (${q.d} day${q.d>1?'s':''})</span><b>${inr(q.allow)}</b></div>
-<div><span>Estimated tolls</span><b>${inr(q.toll)}</b></div>
-<div class="tot"><span>Total</span><span>${inr(q.total)}</span></div>
-<div><span>Half now / half after trip</span><b>${inr(half)} / ${inr(q.total-half)}</b></div>`;
+`<div><span>${car.name} ${ac?'AC':'Non-AC'} · ${q.km} km total</span><b>${inr(q.total)}</b></div>
+<div class="tot"><span>Total fare</span><span>${inr(q.total)}</span></div>
+<div><span>Or half now / half after trip</span><b>${inr(half)} / ${inr(q.total-half)}</b></div>`;
 $('halfTxt').textContent=`${inr(half)} advance + ${inr(q.total-half)} after return home, UPI or cash.`;
 $('extraOut').innerHTML=`Total extra charge <b>${inr(extraCharge(q))}</b> (first 5 extra km each way free).`;
 if(stage>=0)renderRide();
@@ -530,15 +543,28 @@ $('accStatus').innerHTML='Please <b>create account / login with mobile number</b
 showView('account');return;}
 if(!pickupPlace||!destPlace){setStatus('Please select <b>pickup</b> and <b>destination</b> from suggestions, current location, or map pins first.','warnbox');
 window.scrollTo({top:0,behavior:'smooth'});return;}
-const q=quote();otp=String(Math.floor(1000+Math.random()*9000));stage=0;
-$('otpShow').textContent=otp;$('otpIn').value='';
-$('otpMsg').textContent='Journey cannot start before OTP verification.';
+const q=quote();otp='';assignedDriver=null;stage=0;bookingAt=new Date();
+clearTimeout(acceptTimer);clearTimeout(etaTimer);stopSim();
+$('otpShow').textContent='----';$('otpIn').value='';
+$('otpMsg').textContent='Finding nearby cabs…';
 localStorage.setItem('dashasafar-trip',JSON.stringify({pickupPlace,destPlace,pay,method,car:car.id,ac,at:Date.now()}));
 const u=currentUser();if(u){u.trips=u.trips||[];u.trips.push({
 route:shortName(pickupPlace.name)+' → '+shortName(destPlace.name)+(tripType==='oneway'?' · One-way':' → home'),
 when:($('date').value||'')+' '+($('time').value||''),car:car.name,total:q.total,
 pay:pay+' · '+method});saveUsers();renderAccount();}
-renderRide();showView('trip');};
+renderRide();showView('trip');showNearbyCabs();
+if(pickupPlace)map.setView([pickupPlace.lat,pickupPlace.lon],14);
+acceptTimer=setTimeout(()=>{if(stage!==0)return;
+assignedDriver=nearbyDrivers[0]||DRIVER_POOL[0];
+otp=String(Math.floor(1000+Math.random()*9000));$('otpShow').textContent=otp;
+stage=1;showNearbyCabs();simulateArriving();
+etaTimer=setTimeout(()=>{if(stage!==1)return;stage=2;stopSim();placeCar(pickupPlace);renderRide();},12000);
+},3500);};
+function cancelTrip(){clearTimeout(acceptTimer);clearTimeout(etaTimer);stopSim();stopLive();
+stage=-1;otp='';assignedDriver=null;showNearbyCabs();
+$('tripBody').innerHTML='<p class="hint">Trip cancelled. Go to Book tab to request again.</p>';
+$('steps').innerHTML='';$('rideActions').innerHTML='';$('otpBox').style.display='none';
+$('otpMsg').textContent='';showView('book');}
 function renderRide(){
 const q=quote(),view=$('viewMode').value;
 const when=($('date').value||'')+' '+($('time').value||'');
@@ -546,19 +572,27 @@ $('tripBody').innerHTML=
 `<p><b>${esc(shortName(pickupPlace?pickupPlace.name:$('pickup').value))}</b> → `+
 `<b>${esc(shortName(destPlace?destPlace.name:$('dest').value))}</b>${tripType==='oneway'?' · One-way':' → back home'}<br>`+
 `${tripType==='oneway'?q.g+' km one-way':q.g+' km going + '+q.r+' km return'} · ${car.name} ${ac?'AC':'Non-AC'} · ${num('pax')} passengers (${car.pax}+driver=${car.pax+1}) · ${num('bags')} bags<br>`+
-`Pickup: ${esc(when)} · ${q.d} day${q.d>1?'s':''} · Total <b>${inr(q.total)}</b></p>`+
-(view==='customer'
-?`<p>Driver preview: <b>Ramesh ✓ Verified</b> · phone +91 ••••• 43210 (masked)<br>`+
-`Car plate: ${stage>=2?'<b>MH 12 DS 2026</b> (check this plate)':'shown in full when driver reaches pickup'}<br>${payText(q)}</p>`
+`Pickup: ${esc(when)} · ${q.d} day${q.d>1?'s':''} · Total <b>${inr(q.total)}</b>`+
+(bookingAt?`<br>Booked at: ${bookingAt.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}`:'')+`</p>`+
+(stage===0
+?`<p><b>🔎 Finding nearby cabs…</b> Request sent to ${nearbyDrivers.length||3} cabs near your pickup. `+
+`Whoever accepts first, that driver details will come here.</p>`+
+(nearbyDrivers.length?nearbyDrivers.map(d=>`<p>🚕 Cab ${d.km} km away · reaching pickup in about ${d.eta} min</p>`).join(''):'')
+:view==='customer'&&assignedDriver
+?`<p><b>✅ ${esc(assignedDriver.name)} accepted your trip</b> · ★ ${assignedDriver.rating} ✓ Verified<br>`+
+`${car.name} · Plate <b>${esc(assignedDriver.plate)}</b> · ${assignedDriver.phone} (masked)<br>`+
+(stage===1?`Driver is <b>${assignedDriver.km} km away</b>, reaching pickup in about <b>${assignedDriver.eta} min</b>. Ride will start only after driver reaches pickup and OTP is verified.<br>`:'')+
+`${payText(q)}</p>`
 :`<p><b>Driver view:</b> Customer first name only · phone masked · exact pickup shared after booking.<br>`+
 `Collect: ${payText(q)}<br>Do not start before OTP verification.</p>`);
 const stageList=tripType==='oneway'?STAGES.filter((_,i)=>![6,7].includes(i)).map(x=>x.replace('Final payment done','Final payment done')):STAGES;
 $('steps').innerHTML=stageList.map((s,di)=>{const i=tripType==='oneway'&&di>=6?8:di;return
 `<div class="step ${i<stage?'done':i===stage?'now':''}"><i>${i<stage?'✓':di+1}</i><span>${s}</span></div>`}).join('');
-$('otpBox').style.display=(stage===2)?'block':'none';
+$('otpBox').style.display=(stage>=1&&stage<=3)?'block':'none';
 const A=[];
-if(stage===0)A.push(['Driver is arriving (demo)','dark',()=>{stage=1;simulateArriving();}]);
-if(stage===1)A.push(['Driver reached pickup (demo)','dark',()=>{stage=2;stopSim();placeCar(pickupPlace);renderRide();}]);
+if(stage===0)A.push(['Cancel request','ghost',cancelTrip]);
+if(stage===1){A.push(['Driver reached pickup (demo — skip wait)','dark',()=>{clearTimeout(etaTimer);stage=2;stopSim();placeCar(pickupPlace);renderRide();}]);
+A.push(['Cancel trip','ghost',cancelTrip]);}
 if(stage===3)A.push(['▶ Start ride','',()=>{stage=4;startLive();simulateRoute(false);}]);
 if(stage===4)A.push(['Reached destination','dark',()=>{stage=5;stopSim();placeCar(destPlace);renderRide();}]);
 if(stage===5&&tripType==='round')A.push(['▶ Start return ride — same driver, same car','',()=>{stage=6;simulateRoute(true);}]);
@@ -571,8 +605,8 @@ if(stage===8)A.push(['Book another round trip','ghost',()=>{stage=-1;otp='';$('t
 $('rideActions').innerHTML='';
 A.forEach(([label,cls,fn])=>{const b=document.createElement('button');
 b.className='cta '+cls;b.textContent=label;b.onclick=fn;$('rideActions').appendChild(b);});
-const stageMsg={0:'<b>Booking confirmed ✓</b> Tap “Driver is arriving” to start the demo ride flow.',
-1:'<b>Driver is arriving…</b> Tap “Driver reached pickup” when he reaches you.',
+const stageMsg={0:'<b>Finding nearby cabs…</b> Please wait, a driver will accept shortly.',
+1:'<b>Driver accepted ✓</b> He is coming to your pickup. OTP is generated below — give it to driver only after he reaches you and you check the plate.',
 3:'<b>OTP verified ✓</b> Tap <b>▶ Start ride</b> below to start travelling.',
 4:'<span class="ok">▶ Ride started — you are travelling to destination.</span> Live location sharing is on.',
 5:tripType==='oneway'?'<b>Reached destination ✓</b> Pay final amount below to finish.':'<b>Reached destination ✓</b> Driver waits/stays. Tap “Start return ride” when ready.',
@@ -583,7 +617,8 @@ if(stage===2)$('otpMsg').innerHTML='Driver reached pickup. <b>Check plate MH 12 
 (pay==='pickup'?'Payment unlocks only after OTP.':'');
 if(stage===8)$('otpMsg').innerHTML='<span class="ok">✓ '+(tripType==='oneway'?'Reached destination':'Home again')+' · Fully paid · Location sharing stopped.</span>';
 }
-$('otpBtn').onclick=()=>{const ok=$('otpIn').value.trim()===otp&&otp;
+$('otpBtn').onclick=()=>{if(stage===1){$('otpMsg').innerHTML='Driver has not reached pickup yet. OTP will work once driver reaches you.';return;}
+const ok=$('otpIn').value.trim()===otp&&otp;
 if(ok&&stage===2){stage=3;$('otpMsg').innerHTML='<span class="ok">✓ OTP verified — correct driver &amp; car. '+
 (pay==='pickup'?'Now pay by '+method+', then tap Start ride.':'Tap Start ride below.')+'</span>';renderRide();}
 else $('otpMsg').innerHTML='✗ Wrong OTP — do not pay, do not start. Check the plate and driver.';};
@@ -592,7 +627,7 @@ if(carMarker)map.removeLayer(carMarker);
 carMarker=L.marker([p.lat,p.lon],{icon:pinIcon('#1769e0','🚗')}).addTo(map).bindPopup('DaShaSafar car');}
 function stopSim(){if(simTimer){clearInterval(simTimer);simTimer=null;}}
 function simulateArriving(){renderRide();if(!pickupPlace)return;
-let i=0;const start=[pickupPlace.lat+0.018,pickupPlace.lon-0.018];placeCar({lat:start[0],lon:start[1]});
+let i=0;const start=assignedDriver&&assignedDriver.lat?[assignedDriver.lat,assignedDriver.lon]:[pickupPlace.lat+0.018,pickupPlace.lon-0.018];placeCar({lat:start[0],lon:start[1]});
 stopSim();simTimer=setInterval(()=>{i++;const t=Math.min(1,i/24);
 carMarker.setLatLng([start[0]+(pickupPlace.lat-start[0])*t,start[1]+(pickupPlace.lon-start[1])*t]);
 if(t>=1)stopSim();},250);}
