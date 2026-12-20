@@ -446,7 +446,7 @@ return f?placeLabel(f.properties):null;}catch(e){return null;}
 }
 function wireSearch(inputId,boxId,kind){
 const input=$(inputId),box=$(boxId);let timer=null,seq=0;
-input.addEventListener('input',()=>{
+const onType=()=>{
 if(kind==='pickup')pickupPlace=null;else destPlace=null;drawPins();
 const q=input.value.trim();clearTimeout(timer);
 if(q.length<3){box.style.display='none';return;}
@@ -463,6 +463,10 @@ box.innerHTML=fb.length?fb.map((p,i)=>`<button type="button" data-i="${i}">📍 
 box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{
 box.style.display='none';setPlace(kind,fb[+b.dataset.i]);});}}
 },450);});
+};
+input.addEventListener('input',onType);
+input.addEventListener('keyup',onType);
+input.addEventListener('focus',()=>{if(input.value.trim().length>=3)onType();});
 input.addEventListener('blur',()=>setTimeout(()=>box.style.display='none',250));
 }
 wireSearch('pickup','pickupSuggest','pickup');
@@ -563,6 +567,9 @@ $('book').onclick=()=>{
 if(!currentUser()){$('accStatus').className='status warnbox';
 $('accStatus').innerHTML='Please <b>create account / login with mobile number</b> first, then confirm booking.';
 showView('account');return;}
+if(!pickupPlace){const m=localPlaces($('pickup').value.trim())[0];if(m)pickupPlace=m;}
+if(!destPlace){const m=localPlaces($('dest').value.trim())[0];if(m)destPlace=m;}
+if(pickupPlace&&destPlace&&(num('going')===300)){updateRoute();}
 if(!pickupPlace||!destPlace){setStatus('Please select <b>pickup</b> and <b>destination</b> from suggestions, current location, or map pins first.','warnbox');
 window.scrollTo({top:0,behavior:'smooth'});return;}
 const q=quote();otp='';assignedDriver=null;stage=0;bookingAt=new Date();
