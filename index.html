@@ -86,16 +86,20 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--g2);background:#
 #carPhotoPreview{display:none;width:100%;height:190px;object-fit:cover;border-radius:16px;margin-top:10px}
 .mycar{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #e3e7e3;border-radius:16px;padding:13px;margin-top:10px}
 .mycar small{display:block;color:var(--mut);margin-top:3px;line-height:1.4}.del{border:0;background:#fdecea;color:var(--bad);font-weight:900;border-radius:11px;padding:10px 12px}
+.bottomnav{grid-template-columns:repeat(5,1fr)}
+.avatar{border:0;cursor:pointer}.profilebox{background:#e7f3ee;border-radius:16px;padding:15px;line-height:1.55}
+.profilebox b{font-size:18px}.otpbox{display:none}.mobilewrap{display:grid;grid-template-columns:64px 1fr;gap:8px}
+.mobilewrap span{display:grid;place-items:center;background:#e7f3ee;border:1.5px solid #dfe3df;border-radius:14px;font-weight:900;color:var(--g)}
 @media(max-width:430px){.hero h1{font-size:28px}#map{height:350px}.services{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <header><div class="wrap appbar" style="padding:0">
 <div class="brand"><div class="mark">↩</div><div>
 <div class="logo">Da<span>Sha</span>Safar</div>
 <div class="tag">Book the return before you leave.</div></div></div>
-<div class="avatar" aria-label="Avdhut account">A</div>
+<button class="avatar" id="avatarBtn" aria-label="My account">👤</button>
 </div></header>
 <main class="wrap">
-<section class="hero"><h1>Where are you going,<br>Avdhut?</h1>
+<section class="hero"><h1 id="greeting">Where are you going?</h1>
 <p>Long round trips with the <b>same driver and same car</b> — pickup, drop,
 wait or stay, and return home. Up to 1,000 km each way.</p>
 <div class="services">
@@ -107,6 +111,35 @@ wait or stay, and return home. Up to 1,000 km each way.</p>
 <section class="card" id="install"><h2>📲 Install on this iPhone</h2>
 <p class="hint">In <b>Safari</b>: tap <b>Share</b> → <b>Add to Home Screen</b> →
 keep <b>Open as Web App</b> on → <b>Add</b>. No Mac, no fee, no 7-day expiry.</p></section>
+
+<section class="card" id="account"><h2>👤 My account</h2>
+<div id="loginBox">
+<p class="hint">Create your DaShaSafar account with your <b>mobile number</b>.
+Same number works for customer booking and for adding your car.</p>
+<label>Your name</label><input id="accName" placeholder="Full name" autocomplete="name">
+<label>Mobile number</label><div class="mobilewrap"><span>+91</span>
+<input id="accMobile" inputmode="numeric" maxlength="13" placeholder="10-digit mobile number" autocomplete="tel"></div>
+<label>I am joining as</label><select id="accRole">
+<option value="Customer">Customer — I book round trips</option>
+<option value="Driver / Car owner">Driver / Car owner — I add my car</option>
+<option value="Customer + Driver">Both customer and driver</option></select>
+<button class="cta dark" id="sendOtpBtn">Send OTP</button>
+<div class="otpbox" id="otpBoxAcc">
+<label>Enter 6-digit OTP</label>
+<div class="row"><input id="accOtp" inputmode="numeric" maxlength="6" placeholder="OTP">
+<button class="cta ghost" id="verifyOtpBtn" style="margin:0">Verify &amp; login</button></div>
+<button class="tool" id="resendOtpBtn" style="width:100%;margin-top:9px">Resend OTP</button></div>
+<div class="status" id="accStatus">No password needed. In this web demo the OTP is shown here because SMS backend is not connected yet; in the live version it will come by SMS to your mobile.</div>
+</div>
+<div id="profileBox" style="display:none">
+<div class="profilebox" id="profileText"></div>
+<label>Edit name</label><input id="editName" placeholder="Full name">
+<div class="row" style="margin-top:10px">
+<button class="tool primary" id="saveProfileBtn">Save profile</button>
+<button class="tool" id="logoutBtn">Logout</button></div>
+<button class="tool" id="deleteAccBtn" style="width:100%;margin-top:9px;color:var(--bad)">Delete my account from this phone</button>
+<h2 style="margin-top:20px">My saved trips</h2><div id="myTrips"></div>
+</div></section>
 
 <section class="card" id="booking"><h2>Plan your round trip</h2>
 <div id="map" aria-label="DaShaSafar live map"></div>
@@ -234,6 +267,7 @@ Demo driver/payments until live backend, driver network + UPI gateway are connec
 <button data-go="booking"><span>🚗</span>Book</button>
 <button data-go="addCar"><span>➕</span>Add car</button>
 <button data-go="trip"><span>🧭</span>My ride</button>
+<button data-go="account"><span>👤</span>Account</button>
 </nav>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -451,12 +485,19 @@ return pay==='full'?`Whole ${inr(q.total)} by UPI with booking (demo — paid)`:
 pay==='half'?`${inr(half)} advance by ${method} (demo), ${inr(q.total-half)} after return home by UPI/cash`:
 `Whole ${inr(q.total)} at pickup by ${method} — only after plate check + OTP`;}
 $('book').onclick=()=>{
+if(!currentUser()){$('accStatus').className='status warnbox';
+$('accStatus').innerHTML='Please <b>create account / login with mobile number</b> first, then confirm booking.';
+$('account').scrollIntoView({behavior:'smooth'});return;}
 if(!pickupPlace||!destPlace){setStatus('Please select <b>pickup</b> and <b>destination</b> from suggestions, current location, or map pins first.','warnbox');
 window.scrollTo({top:0,behavior:'smooth'});return;}
 otp=String(Math.floor(1000+Math.random()*9000));stage=0;
 $('otpShow').textContent=otp;$('otpIn').value='';
 $('otpMsg').textContent='Journey cannot start before OTP verification.';
 localStorage.setItem('dashasafar-trip',JSON.stringify({pickupPlace,destPlace,pay,method,car:car.id,ac,at:Date.now()}));
+const u=currentUser();if(u){u.trips=u.trips||[];u.trips.push({
+route:shortName(pickupPlace.name)+' → '+shortName(destPlace.name)+' → home',
+when:($('date').value||'')+' '+($('time').value||''),car:car.name,total:q.total,
+pay:pay+' · '+method});saveUsers();renderAccount();}
 renderRide();$('trip').scrollIntoView({behavior:'smooth'});};
 function renderRide(){
 const q=quote(),view=$('viewMode').value;
@@ -524,6 +565,71 @@ $('callBtn').onclick=()=>alert('Demo in-app call: real numbers stay masked for c
 $('sos').onclick=()=>{useCurrentLocation(false);
 alert('Demo SOS: in the live app this shares your live trip location with family/support.');};
 
+/* ---------- Account: mobile number + OTP ---------- */
+let users={},sessionMobile=null,pendingOtp='',pendingMobile='';
+try{users=JSON.parse(localStorage.getItem('dashasafar-users')||'{}');}catch(e){users={};}
+try{sessionMobile=localStorage.getItem('dashasafar-session')||null;}catch(e){}
+const currentUser=()=>sessionMobile?users[sessionMobile]:null;
+const cleanMobile=v=>{let d=String(v||'').replace(/\D/g,'');
+if(d.length===12&&d.startsWith('91'))d=d.slice(2);
+if(d.length===11&&d.startsWith('0'))d=d.slice(1);return d;};
+const maskMobile=m=>m?'+91 ••••• '+m.slice(-5):'';
+function saveUsers(){try{localStorage.setItem('dashasafar-users',JSON.stringify(users));}catch(e){}}
+function renderAccount(){
+const u=currentUser(),logged=!!u;
+$('loginBox').style.display=logged?'none':'block';
+$('profileBox').style.display=logged?'block':'none';
+$('avatarBtn').textContent=logged?(u.name||'U').trim().charAt(0).toUpperCase():'👤';
+$('greeting').innerHTML=logged?`Where are you going,<br>${esc((u.name||'friend').split(' ')[0])}?`:'Where are you going?';
+if(logged){
+$('profileText').innerHTML=`<b>${esc(u.name)}</b><br>${maskMobile(sessionMobile)} · ${esc(u.role)}<br>`+
+`<span class="ok">✓ Mobile verified</span> · Member since ${esc(u.created||'')}`;
+$('editName').value=u.name||'';
+$('ownerName').value=u.name||'';$('ownerMobile').value=sessionMobile;
+const trips=u.trips||[];
+$('myTrips').innerHTML=trips.length?trips.slice().reverse().map(t=>
+`<div class="mycar"><div><b>${esc(t.route)}</b><small>${esc(t.when||'')} · ${esc(t.car||'')} · ${inr(t.total||0)} · ${esc(t.pay||'')}</small></div></div>`).join('')
+:'<p class="hint">No trips saved yet. Your confirmed bookings will appear here.</p>';
+}}
+function sendOtp(){
+const mobile=cleanMobile($('accMobile').value),name=$('accName').value.trim(),st=$('accStatus');
+if(!/^[6-9]\d{9}$/.test(mobile)){st.className='status err';
+st.innerHTML='Please enter a correct <b>10-digit Indian mobile number</b>.';return;}
+if(!users[mobile]&&name.length<2){st.className='status err';
+st.innerHTML='New user: please enter your <b>name</b> also, then tap Send OTP.';return;}
+pendingMobile=mobile;pendingOtp=String(Math.floor(100000+Math.random()*900000));
+$('otpBoxAcc').style.display='block';$('accOtp').value='';$('accOtp').focus();
+st.className='status warnbox';
+st.innerHTML=`OTP sent to <b>${maskMobile(mobile)}</b> (demo).<br>Demo OTP: <b style="font-size:20px;letter-spacing:3px">${pendingOtp}</b><br>`+
+'Live version: this OTP will come by SMS, not shown on screen.';}
+$('sendOtpBtn').onclick=sendOtp;$('resendOtpBtn').onclick=sendOtp;
+$('verifyOtpBtn').onclick=()=>{
+const st=$('accStatus');
+if(!pendingMobile||$('accOtp').value.trim()!==pendingOtp){
+st.className='status err';st.innerHTML='✗ Wrong OTP. Please check and try again.';return;}
+const isNew=!users[pendingMobile];
+if(isNew)users[pendingMobile]={name:$('accName').value.trim(),role:$('accRole').value,
+created:new Date().toLocaleDateString('en-IN'),trips:[]};
+else if($('accName').value.trim())users[pendingMobile].name=$('accName').value.trim();
+sessionMobile=pendingMobile;saveUsers();
+try{localStorage.setItem('dashasafar-session',sessionMobile);}catch(e){}
+pendingOtp='';renderAccount();
+$('booking').scrollIntoView({behavior:'smooth'});
+alert(isNew?'Account created ✓ Welcome to DaShaSafar, '+users[sessionMobile].name+'!':
+'Welcome back, '+users[sessionMobile].name+'!');};
+$('saveProfileBtn').onclick=()=>{const u=currentUser();if(!u)return;
+const n=$('editName').value.trim();if(n.length<2)return alert('Please enter your name.');
+u.name=n;saveUsers();renderAccount();alert('Profile saved ✓');};
+$('logoutBtn').onclick=()=>{sessionMobile=null;
+try{localStorage.removeItem('dashasafar-session');}catch(e){}renderAccount();
+$('account').scrollIntoView({behavior:'smooth'});};
+$('deleteAccBtn').onclick=()=>{if(!sessionMobile)return;
+if(!confirm('Delete this DaShaSafar account from this phone?'))return;
+delete users[sessionMobile];sessionMobile=null;saveUsers();
+try{localStorage.removeItem('dashasafar-session');}catch(e){}renderAccount();};
+$('avatarBtn').onclick=()=>$('account').scrollIntoView({behavior:'smooth'});
+renderAccount();
+
 /* ---------- Add car (owner / driver) ---------- */
 function saveCars(){try{localStorage.setItem('dashasafar-cars',JSON.stringify(customCars));}catch(e){}}
 function renderMyCars(){
@@ -543,6 +649,9 @@ const f=e.target.files&&e.target.files[0];if(!f)return;
 const r=new FileReader();r.onload=()=>{const img=$('carPhotoPreview');
 img.src=r.result;img.style.display='block';};r.readAsDataURL(f);});
 $('addCarBtn').onclick=()=>{
+if(!currentUser()){$('addCarStatus').className='status warnbox';
+$('addCarStatus').innerHTML='Please <b>login with mobile number</b> in My account first, then add your car.';
+$('account').scrollIntoView({behavior:'smooth'});return;}
 const model=$('carModel').value.trim(),plate=$('carPlate').value.trim().toUpperCase(),
 owner=$('ownerName').value.trim(),mobile=$('ownerMobile').value.trim(),
 pax=num('carPax'),rate=num('carRate'),city=$('carCity').value.trim();
