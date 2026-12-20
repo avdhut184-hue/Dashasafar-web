@@ -99,12 +99,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--g2);background:#
 <button class="avatar" id="avatarBtn" aria-label="My account">👤</button>
 </div></header>
 <main class="wrap">
-<section class="hero"><h1 id="greeting">Where are you going?</h1>
+<section class="hero" id="heroSec"><h1 id="greeting">Where are you going?</h1>
 <p>Long round trips with the <b>same driver and same car</b> — pickup, drop,
 wait or stay, and return home. Up to 1,000 km each way.</p>
 <div class="services">
-<button class="service on" data-go="booking" data-tripgo="round"><span>↩</span>Round trip</button>
-<button class="service" data-go="booking" data-tripgo="oneway"><span>→</span>One-way</button>
+<button class="service on" data-go="book" data-tripgo="round"><span>↩</span>Round trip</button>
+<button class="service" data-go="book" data-tripgo="oneway"><span>→</span>One-way</button>
 <button class="service" data-go="addCar"><span>➕</span>Add car</button>
 <button class="service" data-go="trip"><span>🧭</span>My ride</button>
 </div></section>
@@ -142,7 +142,11 @@ Same number works for customer booking and for adding your car.</p>
 <div class="row" style="margin-top:10px">
 <button class="tool primary" id="saveProfileBtn">Save profile</button>
 <button class="tool" id="logoutBtn">Logout</button></div>
-<button class="tool" id="deleteAccBtn" style="width:100%;margin-top:9px;color:var(--bad)">Delete my account from this phone</button>
+<button class="tool" id="deleteAccBtn" style="width:100%;margin-top:9px;color:var(--bad)">Delete my account</button>
+<div id="deleteConfirm" style="display:none;background:#fdecec;border:1.5px solid #f3b8b8;border-radius:16px;padding:14px;margin-top:10px">
+<b>Delete this account?</b><p class="hint" style="margin:6px 0 10px">Your profile and saved trips will be removed from this phone. This cannot be undone.</p>
+<div class="row"><button class="tool" id="deleteYesBtn" style="background:var(--bad);color:#fff;border-color:var(--bad)">Yes, delete</button>
+<button class="tool" id="deleteNoBtn">Cancel</button></div></div>
 <h2 style="margin-top:20px">My saved trips</h2><div id="myTrips"></div>
 </div></section>
 
@@ -252,14 +256,14 @@ start return, reached home and final payment.</p></div>
 <b>customer and driver</b> during the journey. Location sharing stops when the trip ends.</p>
 </section>
 
-<section class="card"><h2>Extra-km checker (5 km rule)</h2>
+<section class="card" id="extraSec"><h2>Extra-km checker (5 km rule)</h2>
 <div class="row"><div><label>Actual going km</label><input id="actG" type="number" value="312"></div>
 <div><label>Actual return km</label><input id="actR" type="number" value="304"></div></div>
 <p class="hint" id="extraOut"></p>
 <p class="hint">Settled by UPI/cash after reaching home, shown before you pay.</p>
 </section>
 
-<section class="card"><h2>How it works</h2>
+<section class="card" id="howSec"><h2>How it works</h2>
 <p class="hint">Pickup → destination → driver waits/stays → same driver and
 same vehicle bring you back home. Return same day, next day or after
 multiple days, up to 1,000 km each way.</p>
@@ -271,8 +275,8 @@ multiple days, up to 1,000 km each way.</p>
 Demo driver/payments until live backend, driver network + UPI gateway are connected.</footer>
 </main>
 <nav class="bottomnav" aria-label="DaShaSafar">
-<button class="on" data-go="top"><span>⌂</span>Home</button>
-<button data-go="booking"><span>🚗</span>Book</button>
+<button class="on" data-go="home"><span>⌂</span>Home</button>
+<button data-go="book"><span>🚗</span>Book</button>
 <button data-go="addCar"><span>➕</span>Add car</button>
 <button data-go="trip"><span>🧭</span>My ride</button>
 <button data-go="account"><span>👤</span>Account</button>
@@ -291,6 +295,22 @@ let customCars=[];try{customCars=JSON.parse(localStorage.getItem('dashasafar-car
 const allCars=()=>[...CARS,...customCars];
 const $=id=>document.getElementById(id),inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
 const num=id=>Math.max(0,parseInt($(id).value||'0',10)||0);
+/* ---------- Tabs: one screen at a time ---------- */
+const VIEWS={home:['heroSec','install','howSec'],book:['booking','chooseCar','fareSec','paySec'],
+addCar:['addCar'],trip:['trip','extraSec'],account:['account']};
+let currentView='home';
+function showView(view){
+const u=typeof currentUser==='function'?currentUser():null,role=u?u.role:'';
+if(view==='addCar'&&!role.includes('Driver'))view='account';
+if(view==='book'&&u&&role.includes('Driver')&&!role.includes('Customer'))view='addCar';
+currentView=view;
+Object.entries(VIEWS).forEach(([v,ids])=>ids.forEach(id=>{const el=$(id);
+if(el)el.style.display=v===view?'block':'none';}));
+document.querySelectorAll('.bottomnav button').forEach(x=>
+x.classList.toggle('on',x.dataset.go===view));
+window.scrollTo({top:0,behavior:'instant'});
+if(view==='book'&&typeof map!=='undefined'&&map)setTimeout(()=>map.invalidateSize(),250);
+}
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- Map ---------- */
@@ -504,7 +524,7 @@ pay==='half'?`${inr(half)} advance by ${method} (demo), ${inr(q.total-half)} aft
 $('book').onclick=()=>{
 if(!currentUser()){$('accStatus').className='status warnbox';
 $('accStatus').innerHTML='Please <b>create account / login with mobile number</b> first, then confirm booking.';
-$('account').scrollIntoView({behavior:'smooth'});return;}
+showView('account');return;}
 if(!pickupPlace||!destPlace){setStatus('Please select <b>pickup</b> and <b>destination</b> from suggestions, current location, or map pins first.','warnbox');
 window.scrollTo({top:0,behavior:'smooth'});return;}
 otp=String(Math.floor(1000+Math.random()*9000));stage=0;
@@ -515,7 +535,7 @@ const u=currentUser();if(u){u.trips=u.trips||[];u.trips.push({
 route:shortName(pickupPlace.name)+' → '+shortName(destPlace.name)+(tripType==='oneway'?' · One-way':' → home'),
 when:($('date').value||'')+' '+($('time').value||''),car:car.name,total:q.total,
 pay:pay+' · '+method});saveUsers();renderAccount();}
-renderRide();$('trip').scrollIntoView({behavior:'smooth'});};
+renderRide();showView('trip');};
 function renderRide(){
 const q=quote(),view=$('viewMode').value;
 const when=($('date').value||'')+' '+($('time').value||'');
@@ -598,12 +618,11 @@ function saveUsers(){try{localStorage.setItem('dashasafar-users',JSON.stringify(
 function applyRoleVisibility(){
 const u=currentUser(),role=u?u.role:'';
 const isDriver=role.includes('Driver'),isCustomer=!u||role.includes('Customer');
-const show=(id,on)=>{const el=$(id);if(el)el.style.display=on?'block':'none';};
-show('booking',isCustomer);show('chooseCar',isCustomer);show('fareSec',isCustomer);show('paySec',isCustomer);
-show('addCar',isDriver);
+if(currentView==='addCar'&&!isDriver)showView('account');
+if(currentView==='book'&&u&&!isCustomer)showView('addCar');
 document.querySelectorAll('[data-go]').forEach(b=>{
 if(b.dataset.go==='addCar')b.style.display=isDriver?'':'none';
-if(b.dataset.go==='booking')b.style.display=isCustomer?'':'none';});
+if(b.dataset.go==='book')b.style.display=isCustomer?'':'none';});
 const nav=[...document.querySelectorAll('.bottomnav button')].filter(b=>b.style.display!=='none');
 document.querySelector('.bottomnav').style.gridTemplateColumns=`repeat(${nav.length},1fr)`;
 const tiles=[...document.querySelectorAll('.service')].filter(b=>b.style.display!=='none');
@@ -649,7 +668,7 @@ else if($('accName').value.trim())users[pendingMobile].name=$('accName').value.t
 sessionMobile=pendingMobile;saveUsers();
 try{localStorage.setItem('dashasafar-session',sessionMobile);}catch(e){}
 pendingOtp='';renderAccount();
-$('booking').scrollIntoView({behavior:'smooth'});
+showView(users[sessionMobile].role.includes('Customer')?'book':'addCar');
 alert(isNew?'Account created ✓ Welcome to DaShaSafar, '+users[sessionMobile].name+'!':
 'Welcome back, '+users[sessionMobile].name+'!');};
 $('saveProfileBtn').onclick=()=>{const u=currentUser();if(!u)return;
@@ -657,12 +676,18 @@ const n=$('editName').value.trim();if(n.length<2)return alert('Please enter your
 u.name=n;u.role=$('editRole').value;saveUsers();renderAccount();alert('Profile saved ✓');};
 $('logoutBtn').onclick=()=>{sessionMobile=null;
 try{localStorage.removeItem('dashasafar-session');}catch(e){}renderAccount();
-$('account').scrollIntoView({behavior:'smooth'});};
+showView('account');};
 $('deleteAccBtn').onclick=()=>{if(!sessionMobile)return;
-if(!confirm('Delete this DaShaSafar account from this phone?'))return;
+$('deleteConfirm').style.display='block';
+$('deleteConfirm').scrollIntoView({behavior:'smooth',block:'center'});};
+$('deleteNoBtn').onclick=()=>{$('deleteConfirm').style.display='none';};
+$('deleteYesBtn').onclick=()=>{if(!sessionMobile)return;
 delete users[sessionMobile];sessionMobile=null;saveUsers();
-try{localStorage.removeItem('dashasafar-session');}catch(e){}renderAccount();};
-$('avatarBtn').onclick=()=>$('account').scrollIntoView({behavior:'smooth'});
+try{localStorage.removeItem('dashasafar-session');}catch(e){}
+$('deleteConfirm').style.display='none';$('accMobile').value='';$('accName').value='';
+renderAccount();showView('account');
+$('accStatus').className='status';$('accStatus').innerHTML='<b>Account deleted ✓</b> You can create a new account with your mobile number anytime.';};
+$('avatarBtn').onclick=()=>showView('account');
 renderAccount();
 
 /* ---------- Add car (owner / driver) ---------- */
@@ -686,7 +711,7 @@ img.src=r.result;img.style.display='block';};r.readAsDataURL(f);});
 $('addCarBtn').onclick=()=>{
 if(!currentUser()){$('addCarStatus').className='status warnbox';
 $('addCarStatus').innerHTML='Please <b>login with mobile number</b> in My account first, then add your car.';
-$('account').scrollIntoView({behavior:'smooth'});return;}
+showView('account');return;}
 const model=$('carModel').value.trim(),plate=$('carPlate').value.trim().toUpperCase(),
 owner=$('ownerName').value.trim(),mobile=$('ownerMobile').value.trim(),
 pax=num('carPax'),rate=num('carRate'),city=$('carCity').value.trim();
@@ -703,21 +728,19 @@ document.querySelectorAll('#acSeg button').forEach(x=>x.classList.toggle('on',(x
 renderMyCars();render();
 st.className='status';st.innerHTML=`<b>${esc(model)} (${esc(plate)}) added ✓</b><br>`+
 `It is now selected in <b>Choose your car</b> above. Live activation after document verification.`;
-document.querySelector('#booking').scrollIntoView({behavior:'smooth'});};
+showView(currentUser()&&currentUser().role.includes('Customer')?'book':'addCar');};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
 if(b.dataset.tripgo)setTripType(b.dataset.tripgo);
-document.querySelectorAll('.bottomnav button').forEach(x=>x.classList.toggle('on',x===b));
-if(b.dataset.go==='top')window.scrollTo({top:0,behavior:'smooth'});
-else{const el=document.getElementById(b.dataset.go);if(el)el.scrollIntoView({behavior:'smooth'});}});
+showView(b.dataset.go);});
 renderMyCars();
 
 /* ---------- Start ---------- */
 (function(){const d=new Date(Date.now()+60*60*1000);
 $('date').value=d.toISOString().slice(0,10);
 $('time').value=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');})();
-initMap();render();
+initMap();render();showView('home');
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-if(!standalone)$('install').style.display='block';
+if(standalone)$('install').style.display='none';
 if(navigator.permissions&&navigator.permissions.query){
 navigator.permissions.query({name:'geolocation'}).then(p=>{
 if(p.state==='granted')useCurrentLocation(true);}).catch(()=>{});}
