@@ -681,6 +681,9 @@ $('otpMsg').innerHTML='<span class="ok">▶ Car is moving on the map — '+
 if(step>=totalSteps){stopSim();if(carMarker)carMarker.setLatLng(pts[pts.length-1]);
 if(reverse){stage=7;stopLive();}else stage=5;renderRide();}
 },250);}
+let liveTimer=null;
+function startLive(){stopLive();liveTimer=setInterval(()=>{},5000);}
+function stopLive(){if(liveTimer){clearInterval(liveTimer);liveTimer=null;}}
 /* ---------- Account helpers ---------- */
 let users={};try{users=JSON.parse(localStorage.getItem('dashasafar-users')||'{}');}catch(e){users={};}
 let sessionMobile=null;try{sessionMobile=localStorage.getItem('dashasafar-session')||null;}catch(e){}
