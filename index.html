@@ -681,6 +681,24 @@ $('otpMsg').innerHTML='<span class="ok">▶ Car is moving on the map — '+
 if(step>=totalSteps){stopSim();if(carMarker)carMarker.setLatLng(pts[pts.length-1]);
 if(reverse){stage=7;stopLive();}else stage=5;renderRide();}
 },250);}
+/* ---------- Account helpers ---------- */
+let users={};try{users=JSON.parse(localStorage.getItem('dashasafar-users')||'{}');}catch(e){users={};}
+let sessionMobile=null;try{sessionMobile=localStorage.getItem('dashasafar-session')||null;}catch(e){}
+if(sessionMobile&&!users[sessionMobile])sessionMobile=null;
+let pendingMobile='',pendingOtp='';
+function cleanMobile(v){let d=String(v||'').replace(/\D/g,'');
+if(d.length===12&&d.startsWith('91'))d=d.slice(2);
+if(d.length===11&&d.startsWith('0'))d=d.slice(1);return d;}
+function maskMobile(m){m=cleanMobile(m);return m?'+91 ••••• '+m.slice(-5):'';}
+function currentUser(){return sessionMobile?users[sessionMobile]||null:null;}
+function saveUsers(){try{localStorage.setItem('dashasafar-users',JSON.stringify(users));}catch(e){}}
+function applyRoleVisibility(){
+const u=currentUser(),role=u?u.role:'';
+const canBook=!u||role.includes('Customer');
+const canDrive=!!u&&role.includes('Driver');
+document.querySelectorAll('[data-go="addCar"]').forEach(b=>b.style.display=canDrive?'':'none');
+document.querySelectorAll('[data-go="book"],[data-go="trip"]').forEach(b=>b.style.display=canBook?'':'none');
+}
 function renderAccount(){
 const u=currentUser(),logged=!!u;applyRoleVisibility();
 $('loginBox').style.display=logged?'none':'block';
