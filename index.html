@@ -414,7 +414,25 @@ function shortName(n){return String(n||'').split(',').slice(0,2).join(',');}
 /* ---------- Place search (Photon / OpenStreetMap) ---------- */
 function placeLabel(p){const parts=[p.name,p.street,p.city||p.town||p.village,p.county,p.state,p.postcode]
 .filter((v,i,a)=>v&&a.indexOf(v)===i);return parts.join(', ');}
+const LOCAL_PLACES=[
+['Bengaluru, Karnataka',12.9716,77.5946],['Yelahanka, Bengaluru, Karnataka',13.1007,77.5963],
+['Mysuru, Karnataka',12.2958,76.6394],['Hubballi, Karnataka',15.3647,75.1240],
+['Mangaluru, Karnataka',12.9141,74.8560],['Belagavi, Karnataka',15.8497,74.4977],
+['Pune, Maharashtra',18.5204,73.8567],['Mumbai, Maharashtra',19.0760,72.8777],
+['Nanded, Maharashtra',19.1383,77.3210],['Nagpur, Maharashtra',21.1458,79.0882],
+['Nashik, Maharashtra',19.9975,73.7898],['Kolhapur, Maharashtra',16.7050,74.2433],
+['Hyderabad, Telangana',17.3850,78.4867],['Chennai, Tamil Nadu',13.0827,80.2707],
+['Coimbatore, Tamil Nadu',11.0168,76.9558],['Madurai, Tamil Nadu',9.9252,78.1198],
+['Kochi, Kerala',9.9312,76.2673],['Thiruvananthapuram, Kerala',8.5241,76.9366],
+['Goa (Panaji)',15.4909,73.8278],['Ahmedabad, Gujarat',23.0225,72.5714],
+['Surat, Gujarat',21.1702,72.8311],['Indore, Madhya Pradesh',22.7196,75.8577],
+['Bhopal, Madhya Pradesh',23.2599,77.4126],['Jaipur, Rajasthan',26.9124,75.7873],
+['Delhi',28.6139,77.2090],['Lucknow, Uttar Pradesh',26.8467,80.9462],
+['Vijayawada, Andhra Pradesh',16.5062,80.6480],['Visakhapatnam, Andhra Pradesh',17.6868,83.2185]];
+const localPlaces=q=>LOCAL_PLACES.filter(x=>x[0].toLowerCase().includes(q.toLowerCase()))
+.map(x=>({name:x[0],lat:x[1],lon:x[2],sub:'Popular place'}));
 async function searchPlaces(q){
+const local=localPlaces(q);if(local.length)return local;
 const url='https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=7&lang=en&bbox=68,6,98,38';
 const r=await fetch(url);const j=await r.json();
 return (j.features||[]).map(f=>({name:placeLabel(f.properties)||q,
@@ -439,7 +457,11 @@ if(!results.length){box.innerHTML='<button type="button">No place found — try 
 box.innerHTML=results.map((p,i)=>`<button type="button" data-i="${i}">📍 ${esc(shortName(p.name))}<small>${esc(p.name)}</small></button>`).join('');
 box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{
 box.style.display='none';setPlace(kind,results[+b.dataset.i]);});
-}catch(e){if(my===seq)box.innerHTML='<button type="button">Search not reachable — check internet, or tap map pin</button>';}
+}catch(e){if(my===seq){const fb=localPlaces(q);
+box.innerHTML=fb.length?fb.map((p,i)=>`<button type="button" data-i="${i}">📍 ${esc(shortName(p.name))}<small>${esc(p.name)}</small></button>`).join('')
+:'<button type="button">Search not reachable — check internet, or tap map pin</button>';
+box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{
+box.style.display='none';setPlace(kind,fb[+b.dataset.i]);});}}
 },450);});
 input.addEventListener('blur',()=>setTimeout(()=>box.style.display='none',250));
 }
